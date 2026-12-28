@@ -1,10 +1,10 @@
-import { h, chaine, jour, aujourdhui, nomDuMois } from './dom.js?v=4';
-import * as stock from './stockage.js?v=4';
-import { DISPOSITIONS, FORMATS, BORDURES, FONDS, MAX_PHOTOS, reglages, cadrage, agrandi, encre, emplacements } from './montage.js?v=4';
-import { alleger } from './images.js?v=4';
-import { journal } from './pdf.js?v=4';
-import { cadrer } from './cadreur.js?v=4';
-import { echanges } from './echanges.js?v=4';
+import { h, chaine, jour, aujourdhui, nomDuMois } from './dom.js?v=5';
+import * as stock from './stockage.js?v=5';
+import { DISPOSITIONS, FORMATS, BORDURES, FONDS, MAX_PHOTOS, reglages, cadrage, agrandi, encre, emplacements } from './montage.js?v=5';
+import { alleger } from './images.js?v=5';
+import { journal } from './pdf.js?v=5';
+import { cadrer } from './cadreur.js?v=5';
+import { echanges } from './echanges.js?v=5';
 
 const racine = document.getElementById('app');
 const etat = { moi: null, role: null, page: 'mur', publications: [], adresse: () => '', info: '', brouillon: null, mois: '', pdf: null };
@@ -182,6 +182,11 @@ function atelier(p, sansPhoto) {
     liste.map(([v, n]) => cle === 'fond'
       ? h('button', { type: 'button', class: 'pastille', 'aria-label': n, 'aria-pressed': m.fond === v, style: { background: v }, onclick: () => regler(cle, v) })
       : h('button', { type: 'button', 'aria-pressed': m[cle] === v, onclick: () => regler(cle, v) }, n))));
+  const autreCouleur = () => {
+    const libre = !FONDS.some(([v]) => v === m.fond);
+    return h('label', { class: 'autre-couleur' }, h('input', { type: 'color', class: libre ? 'choisie' : '', value: m.fond,
+      oninput: (e) => { m.fond = e.target.value.toUpperCase(); voir(); }, onchange: (e) => regler('fond', e.target.value.toUpperCase()) }), 'Choisir une autre couleur');
+  };
   const titre = h('input', { id: 'titre', type: 'text', maxLength: 60, value: m.titre, oninput: (e) => { m.titre = e.target.value; voir(); } });
   const details = h('details', {}, h('summary', {}, 'Personnaliser le montage'));
   const dispositions = h('div', { class: 'pile', role: 'group', 'aria-label': 'Disposition' });
@@ -211,7 +216,7 @@ function atelier(p, sansPhoto) {
       h('button', { type: 'button', class: 'cadrer', 'aria-label': `Cadrer la photo ${i + 1}`, onclick: () => recadrer(i) }, 'Cadrer'),
       h('button', { type: 'button', 'aria-label': `Avancer la photo ${i + 1}`, disabled: i === 0, onclick: () => { [photos[i - 1], photos[i]] = [photos[i], photos[i - 1]]; tracer(); } }, '↑'),
       h('button', { type: 'button', 'aria-label': `Retirer la photo ${i + 1}`, onclick: () => { photos.splice(i, 1); tracer(); } }, '×'))));
-    styles.replaceChildren(choix('Format', FORMATS, 'format'), choix('Bordures', BORDURES, 'bordure'), choix('Couleur du fond', FONDS, 'fond'));
+    styles.replaceChildren(choix('Format', FORMATS, 'format'), choix('Bordures', BORDURES, 'bordure'), choix('Couleur du fond', FONDS, 'fond'), autreCouleur());
   }
 
   async function recevoir(fichiers) {

@@ -57,6 +57,9 @@ textarea { padding: 12px 14px; resize: vertical; }
 .photo-choisie .cadrer { width: auto; flex: 1 1 auto; max-width: 160px; padding: 0 14px; font-size: 17px; }
 .sombre .pastille { width: 48px; padding: 0; border: 3px solid #fff; border-radius: 50%; }
 .sombre .pastille[aria-pressed=true] { box-shadow: 0 0 0 4px var(--sapin), 0 0 0 7px var(--jaune); }
+.autre-couleur { display: flex; align-items: center; gap: 12px; min-height: 48px; cursor: pointer; }
+.autre-couleur input { width: 64px; min-height: 48px; height: 48px; flex: none; padding: 4px; cursor: pointer; }
+.autre-couleur .choisie { box-shadow: 0 0 0 4px var(--sapin), 0 0 0 7px var(--jaune); }
 .message { min-height: 26px; font-weight: 600; }
 
 .mur { display: flex; align-items: flex-start; gap: 24px; margin: 18px 0 32px; }

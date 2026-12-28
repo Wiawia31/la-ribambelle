@@ -1,5 +1,5 @@
-import { h } from './dom.js?v=4';
-import * as stock from './stockage.js?v=4';
+import { h } from './dom.js?v=5';
+import * as stock from './stockage.js?v=5';
 
 export const EMOJIS = [['❤️', "J'adore"], ['😂', 'Ça me fait rire'], ['😍', 'Magnifique'], ['👏', 'Bravo'], ['👍', "J'aime"], ['🎉', 'Félicitations'], ['😮', 'Surprenant'], ['😢', 'Triste']];
 const VISIBLES = 3;

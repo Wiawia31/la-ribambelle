@@ -6,7 +6,12 @@ export const DISPOSITIONS = [
 ];
 export const FORMATS = [['4 / 3', 'Paysage'], ['1 / 1', 'Carré'], ['3 / 4', 'Portrait']];
 export const BORDURES = [[0, 'Aucune'], [6, 'Fines'], [18, 'Larges']];
-export const FONDS = [['#FFFFFF', 'Blanc'], ['#F2C230', 'Jaune'], ['#F3C3CE', 'Rose'], ['#BFE3EA', 'Bleu ciel'], ['#27395E', 'Bleu nuit'], ['#1F4D3A', 'Vert sapin']];
+export const FONDS = [
+  ['#FFFFFF', 'Blanc'], ['#FBF3E1', 'Crème'], ['#E3D2B8', 'Sable'], ['#D5D8DB', 'Gris clair'], ['#5B6168', 'Gris foncé'], ['#1C1C1E', 'Noir'],
+  ['#FBE79A', 'Jaune pâle'], ['#F2C230', 'Jaune'], ['#F28A2E', 'Orange'], ['#F6B79B', 'Pêche'], ['#D9593D', 'Terre cuite'], ['#7A4A2E', 'Chocolat'],
+  ['#F3C3CE', 'Rose'], ['#E8588A', 'Rose vif'], ['#C8283C', 'Rouge'], ['#7B1E3A', 'Bordeaux'], ['#D6C6EE', 'Lilas'], ['#7A4FB0', 'Violet'],
+  ['#BFE3EA', 'Bleu ciel'], ['#3E8EDE', 'Bleu'], ['#27395E', 'Bleu nuit'], ['#1C8C8C', 'Turquoise'], ['#CDE6C2', 'Vert tendre'], ['#6FA84A', 'Vert pomme'], ['#1F4D3A', 'Vert sapin'],
+];
 export const ZOOM_MAX = 4;
 export const MAX_PHOTOS = 6;
 
@@ -18,7 +23,7 @@ export function reglages(m = {}) {
     disposition: parmi(DISPOSITIONS, m.disposition),
     format: parmi(FORMATS, m.format),
     bordure: BORDURES.some(([v]) => v === m.bordure) ? m.bordure : 6,
-    fond: parmi(FONDS, m.fond),
+    fond: /^#[0-9a-f]{6}$/i.test(m.fond) ? m.fond.toUpperCase() : FONDS[0][0],
     titre: String(m.titre ?? '').slice(0, 60),
   };
 }
@@ -28,7 +33,14 @@ export function cadrage(pos) {
   return m ? `${Math.min(100, +m[1])}% ${Math.min(100, +m[2])}%` : '50% 50%';
 }
 export const agrandi = (zoom) => Math.min(ZOOM_MAX, Math.max(1, Number(zoom) || 1));
-export const encre = (fond) => (['#1F4D3A', '#27395E'].includes(fond) ? '#FFFFFF' : '#17352A');
+// Le titre s'écrit en blanc ou en vert sombre, selon ce qui se lit le mieux sur le fond.
+const clarte = (couleur) => [1, 3, 5].map((i) => parseInt(couleur.slice(i, i + 2), 16) / 255)
+  .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+  .reduce((somme, v, i) => somme + v * [0.2126, 0.7152, 0.0722][i], 0);
+export const encre = (fond) => {
+  const l = clarte(fond) + 0.05;
+  return 1.05 / l >= l / (clarte('#17352A') + 0.05) ? '#FFFFFF' : '#17352A';
+};
 
 export function emplacements(n, disposition) {
   const rangee = (k, x, y, w, h) => Array.from({ length: k }, (_, i) => [x + (i * w) / k, y, w / k, h, 0]);

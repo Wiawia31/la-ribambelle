@@ -1,5 +1,5 @@
-import { h } from './dom.js?v=4';
-import { cadrage, agrandi, ZOOM_MAX } from './montage.js?v=4';
+import { h } from './dom.js?v=5';
+import { cadrage, agrandi, ZOOM_MAX } from './montage.js?v=5';
 
 // Ouvre la photo dans un cadre aux proportions de sa place. On la déplace au doigt et on l'agrandit.
 // Rend { pos, zoom }, ou null si on annule.
