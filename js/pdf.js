@@ -37,38 +37,74 @@ function photo(c, img, x, y, w, h, pos, rayon) {
   c.restore();
 }
 
-async function page(p, adresse, entete) {
-  const toile = document.createElement('canvas');
-  toile.width = L; toile.height = H;
-  const c = toile.getContext('2d');
-  c.fillStyle = '#fff'; c.fillRect(0, 0, L, H);
-  c.textBaseline = 'top';
-  let y = MARGE;
-  if (entete) {
-    c.fillStyle = '#17352A';
-    c.font = police(800, 88, 'Titres'); c.fillText('Pour Mamie', MARGE, y);
-    c.font = police(400, 38); c.fillText(entete, MARGE, y + 108);
-    y += 200;
-  }
-  const m = reglages(p.montage);
-  let taille = 46;
-  c.font = police(400, taille);
-  let texte = p.texte ? lignes(c, p.texte, LARGE) : [];
-  if (texte.length > 9) { taille = 38; c.font = police(400, taille); texte = lignes(c, p.texte, LARGE); }
-  const bas = Math.min(texte.length * taille * 1.35 + 24, 800) + 60;
+const BLANC = 56; // entre deux publications d'une même page
+const LISIBLE = 330; // hauteur minimale d'un montage quand on partage la page
 
-  if (p.photos.length) {
-    const titre = m.titre.trim();
-    c.font = police(700, 48, 'Titres');
-    const lt = titre ? lignes(c, titre, LARGE - 40) : [];
-    const ht = lt.length * 58 + (lt.length ? 30 : 0);
-    const [a, b] = m.format.split(' / ').map(Number);
+// Trois présentations : seule sur la page, à deux avec le texte dessous, à deux avec le texte à côté.
+const TAILLES = {
+  seule: [[46, 9], [38, Infinity]],
+  dessous: [[46, 3], [38, 6], [32, Infinity]],
+  cote: [[38, 9], [32, 14], [29, Infinity]],
+};
+
+// Prépare une publication : tailles du texte, et place occupée en dehors du montage.
+function composer(c, p, presentation) {
+  const m = reglages(p.montage), avecPhotos = p.photos.length > 0, cote = presentation === 'cote';
+  const zone = cote ? 560 : LARGE; // largeur réservée au montage
+  const colonne = cote ? LARGE - zone - 40 : LARGE; // largeur du texte
+  let taille, texte;
+  for (const [t, max] of TAILLES[presentation]) {
+    taille = t;
+    c.font = police(400, taille);
+    texte = p.texte ? lignes(c, p.texte, colonne) : [];
+    if (texte.length <= max) break;
+  }
+  const grandTitre = cote ? 38 : 48;
+  c.font = police(700, grandTitre, 'Titres');
+  const titre = avecPhotos && m.titre.trim() ? lignes(c, m.titre.trim(), zone - 40) : [];
+  const hTitre = titre.length ? titre.length * grandTitre * 1.2 + 30 : 0;
+  const [a, b] = m.format.split(' / ').map(Number);
+  const autour = avecPhotos ? 2 * m.bordure + hTitre : 0;
+  const hTexte = texte.length * taille * 1.35 + (texte.length ? 16 : 0) + 50;
+  const reste = cote ? autour : autour + (avecPhotos ? 36 : 0) + hTexte;
+  const minimum = avecPhotos ? Math.min(LISIBLE, (zone * b) / a) : 0;
+  return {
+    p, m, avecPhotos, cote, zone, taille, texte, grandTitre, titre, hTitre, a, b, reste,
+    ideal: Math.max(cote ? hTexte : 0, reste + (avecPhotos ? (zone * b) / a : 0)),
+    minimal: Math.max(cote ? hTexte : 0, reste + minimum),
+  };
+}
+
+// Deux publications sur une page si les deux restent lisibles. Renvoie leur présentation et leur hauteur.
+function partager(c, un, deux, place) {
+  const total = place - BLANC;
+  const choix = (p) => (p.photos.length && p.texte ? ['dessous', 'cote'] : ['dessous']).map((t) => composer(c, p, t));
+  const surface = (x, h) => (x.avecPhotos ? (Math.min(x.zone, ((h - x.reste) * x.a) / x.b) ** 2 * x.b) / x.a : Infinity);
+  let mieux = null, score = 0;
+  for (const x of choix(un)) for (const y of choix(deux)) {
+    if (x.minimal + y.minimal > total) continue;
+    // Moitié chacune, sauf si l'une a besoin de moins ou de plus.
+    const h1 = Math.max(x.minimal, Math.min(x.ideal, total - y.minimal, Math.max(total / 2, total - y.ideal)));
+    const h2 = Math.min(y.ideal, total - h1);
+    // On garde ce qui montre les plus grandes photos, avec une préférence pour le texte dessous.
+    const s = Math.min(surface(x, h1), surface(y, h2)) * (x.cote || y.cote ? 0.8 : 1);
+    if (!mieux || s > score) { mieux = [[x, h1], [y, h2]]; score = s; }
+  }
+  return mieux;
+}
+
+async function dessinerUne(c, bloc, haut, hauteur, adresse) {
+  const { p, m, zone, taille, texte, grandTitre, titre, hTitre, a, b } = bloc;
+  const milieu = MARGE + zone / 2;
+  let y = haut;
+  if (bloc.avecPhotos) {
     const bord = m.bordure; // 6 ou 18 à l'écran, doublé sur le papier
-    const w = Math.min(LARGE, ((H - MARGE - y - bas - ht - 50 - 2 * bord) * a) / b);
+    const w = Math.min(zone, (Math.max(300, hauteur - bloc.reste) * a) / b);
     const hImg = (w * b) / a;
-    const x = (L - w) / 2;
+    const x = milieu - w / 2;
     c.fillStyle = m.fond;
-    c.beginPath(); c.roundRect(x - (w < LARGE ? bord : 0), y, w + (w < LARGE ? 2 * bord : 0), hImg + 2 * bord + ht, 18); c.fill();
+    const large = Math.min(zone, Math.max(w + 2 * bord, titre.length ? 640 : 0));
+    c.beginPath(); c.roundRect(milieu - large / 2, y, large, hImg + 2 * bord + hTitre, 18); c.fill();
     c.save(); c.clip();
     const images = await Promise.all(p.photos.map(async (f) => {
       const r = await fetch(adresse(f.chemin));
@@ -94,18 +130,18 @@ async function page(p, adresse, entete) {
     });
     c.restore();
     c.fillStyle = encre(m.fond);
-    c.font = police(700, 48, 'Titres');
+    c.font = police(700, grandTitre, 'Titres');
     c.textAlign = 'center';
-    lt.forEach((l, i) => c.fillText(l, L / 2, y + hImg + 2 * bord + 10 + i * 58));
+    titre.forEach((l, i) => c.fillText(l, milieu, y + hImg + 2 * bord + 10 + i * grandTitre * 1.2));
     c.textAlign = 'left';
-    y += hImg + 2 * bord + ht + 36;
+    y = bloc.cote ? haut : y + hImg + 2 * bord + hTitre + 36;
   }
+  const gauche = bloc.cote ? MARGE + zone + 40 : MARGE;
   c.fillStyle = '#17352A';
   c.font = police(400, taille);
-  for (const l of texte) { c.fillText(l, MARGE, y); y += taille * 1.35; }
+  for (const l of texte) { c.fillText(l, gauche, y); y += taille * 1.35; }
   c.font = police(700, 38, 'Titres');
-  c.fillText(`${p.prenom}, ${jour(p.date_photos)}`, MARGE, y + (texte.length ? 16 : 0));
-  return new Uint8Array(await (await enJpeg(toile, 0.86)).arrayBuffer());
+  c.fillText(`${p.prenom}, ${jour(p.date_photos)}`, gauche, y + (texte.length ? 16 : 0));
 }
 
 // PDF minimal : une image JPEG par page.
@@ -132,16 +168,41 @@ function assembler(images) {
   return new Blob(morceaux, { type: 'application/pdf' });
 }
 
-// Du plus ancien au plus récent, une publication par page.
+// Du plus ancien au plus récent, deux publications par page quand elles restent lisibles.
 export async function journal(publications, adresse, avancer) {
   await Promise.all([document.fonts.load('800 88px Titres'), document.fonts.load('400 46px Texte')]);
   const liste = [...publications].reverse();
   const debut = jour(liste[0].date_photos), fin = jour(liste.at(-1).date_photos, true);
-  const entete = debut === fin || liste[0].date_photos === liste.at(-1).date_photos ? `Les nouvelles du ${fin}` : `Les nouvelles du ${debut} au ${fin}`;
+  const entete = liste[0].date_photos === liste.at(-1).date_photos ? `Les nouvelles du ${fin}` : `Les nouvelles du ${debut} au ${fin}`;
   const images = [];
-  for (const [i, p] of liste.entries()) {
+  for (let i = 0; i < liste.length;) {
     avancer(i + 1, liste.length);
-    images.push(await page(p, adresse, i === 0 ? entete : ''));
+    const toile = document.createElement('canvas');
+    toile.width = L; toile.height = H;
+    const c = toile.getContext('2d');
+    c.fillStyle = '#fff'; c.fillRect(0, 0, L, H);
+    c.textBaseline = 'top';
+    let y = MARGE;
+    if (i === 0) {
+      c.fillStyle = '#17352A';
+      c.font = police(800, 88, 'Titres'); c.fillText('Pour Mamie', MARGE, y);
+      c.font = police(400, 38); c.fillText(entete, MARGE, y + 108);
+      y += 200;
+    }
+    const place = H - MARGE - y;
+    const paire = i + 1 < liste.length && partager(c, liste[i], liste[i + 1], place);
+    if (paire) {
+      const [[un, h1], [deux, h2]] = paire;
+      await dessinerUne(c, un, y, h1, adresse);
+      y += h1 + BLANC / 2;
+      c.fillStyle = '#D5DFD3'; c.fillRect(MARGE, y - 1, LARGE, 2);
+      await dessinerUne(c, deux, y + BLANC / 2, h2, adresse);
+      i += 2;
+    } else {
+      await dessinerUne(c, composer(c, liste[i], 'seule'), y, place, adresse);
+      i += 1;
+    }
+    images.push(new Uint8Array(await (await enJpeg(toile, 0.86)).arrayBuffer()));
   }
-  return assembler(images);
+  return { blob: assembler(images), pages: images.length };
 }

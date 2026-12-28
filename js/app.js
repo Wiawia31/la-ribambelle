@@ -97,7 +97,24 @@ function mur() {
     neuf.length > 0 && [h('h2', {}, `Dans le prochain journal (${neuf.length})`), h('div', { class: 'mur' }, neuf.map(carte))],
     !etat.publications.length && !etat.brouillon && h('p', {}, 'Le mur est encore vide. À vous de commencer !'),
     parti.length > 0 && [h('div', { class: 'separation' }, chaine(), h('h2', {}, 'Déjà envoyé à Mamie')), h('div', { class: 'mur' }, parti.map(carte))],
+    etat.role !== 'gestion' && etat.publications.some((p) => !peutModifier(p)) && !etat.brouillon && aideModifier(),
   ];
+}
+
+// Un appareil ne modifie que ses propres publications. Le mot de gestion lève cette limite.
+function aideModifier() {
+  const message = h('p', { class: 'message', role: 'status' });
+  const champ = h('input', { id: 'gestion', type: 'text', required: true, maxLength: 60, autocomplete: 'off', autocapitalize: 'none', spellcheck: false });
+  return h('details', { class: 'aide' }, h('summary', {}, 'Je ne peux pas modifier une publication'), h('form', { class: 'reglages', onsubmit: async (e) => {
+    e.preventDefault();
+    try {
+      const r = await stock.entrer(champ.value);
+      if (r !== 'gestion') { message.textContent = r === 'attendre' ? SOUCIS.attendre : "Ce n'est pas le mot de gestion."; return; }
+      etat.role = r;
+      finir('Vous pouvez maintenant tout modifier depuis cet appareil.');
+    } catch (err) { message.textContent = expliquer(err); }
+  } }, h('p', {}, "Une publication se modifie depuis l'appareil qui l'a mise sur le mur. Si vous avez le mot de gestion, entrez-le ici pour tout modifier depuis cet appareil."),
+  h('label', { htmlFor: 'gestion' }, 'Mot de gestion'), champ, h('button', { type: 'submit' }, 'Valider'), message));
 }
 
 /* Publier ou modifier */
@@ -249,11 +266,11 @@ function pageJournal() {
     try {
       await rafraichir();
       const liste = nouvelles();
-      const blob = await journal(liste, etat.adresse, (i, t) => { message.textContent = `Préparation de la page ${i} sur ${t}…`; });
+      const { blob, pages } = await journal(liste, etat.adresse, (i, t) => { message.textContent = `Préparation de la publication ${i} sur ${t}…`; });
       const fichier = new File([blob], `journal-de-mamie-${aujourdhui()}.pdf`, { type: 'application/pdf' });
       if (etat.pdf) URL.revokeObjectURL(etat.pdf.url);
       etat.pdf = { fichier, url: URL.createObjectURL(blob), ids: liste.map((p) => p.id) };
-      etat.info = `Le PDF est prêt (${liste.length} ${liste.length > 1 ? 'pages' : 'page'}).`;
+      etat.info = `Le PDF est prêt (${pages} ${pages > 1 ? 'pages' : 'page'}).`;
       dessiner();
     } catch (e) { message.textContent = expliquer(e); preparer.disabled = false; }
   } }, 'Préparer le PDF');

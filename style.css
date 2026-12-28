@@ -85,3 +85,4 @@ summary { min-height: 48px; display: inline-flex; align-items: center; padding: 
 summary::-webkit-details-marker { display: none; }
 .reglages { padding-top: 16px; }
 .reglages input { border-color: var(--sapin); }
+.aide { margin-top: 48px; }
