@@ -13,6 +13,18 @@ export function h(balise, props = {}, ...enfants) {
   return el;
 }
 
+// Crée un dessin SVG à partir d'une liste de [balise, attributs].
+export function dessin(props, formes) {
+  const poser = (balise, attributs) => {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', balise);
+    for (const [cle, val] of Object.entries(attributs)) el.setAttribute(cle, val);
+    return el;
+  };
+  const svg = poser('svg', { 'aria-hidden': 'true', ...props });
+  svg.append(...formes.map(([balise, attributs]) => poser(balise, attributs)));
+  return svg;
+}
+
 export function chaine() {
   const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   for (const [k, v] of Object.entries({ class: 'chaine', width: 148, height: 28, viewBox: '0 0 148 28', 'aria-hidden': 'true' })) el.setAttribute(k, v);

@@ -1,4 +1,4 @@
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=5';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=6';
 
 export const branche = Boolean(SUPABASE_URL && SUPABASE_KEY);
 const client = branche ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { storageKey: 'ribambelle', detectSessionInUrl: false } }) : null;

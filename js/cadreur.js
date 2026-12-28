@@ -1,16 +1,16 @@
-import { h } from './dom.js?v=5';
-import { cadrage, agrandi, ZOOM_MAX } from './montage.js?v=5';
+import { h } from './dom.js?v=6';
+import { cadrage, agrandi, decoupe, ZOOM_MAX } from './montage.js?v=6';
 
 // Ouvre la photo dans un cadre aux proportions de sa place. On la déplace au doigt et on l'agrandit.
 // Rend { pos, zoom }, ou null si on annule.
-export function cadrer({ src, ratio, pos, zoom, nom }) {
+export function cadrer({ src, ratio, pos, zoom, nom, coupe }) {
   return new Promise((rendre) => {
     let z = agrandi(zoom);
     let [px, py] = cadrage(pos).split(' ').map((v) => parseFloat(v) / 100);
     const borner = (v, a, b) => Math.min(b, Math.max(a, v));
     const img = h('img', { src, alt: nom, draggable: false });
     const cadre = h('div', { class: 'cadreur', tabIndex: 0, role: 'group', 'aria-label': `${nom} : faites-la glisser pour la cadrer, ou utilisez les flèches du clavier`,
-      style: { aspectRatio: String(ratio), width: `min(100%, 520px, ${(52 * ratio).toFixed(1)}vh)` } }, img);
+      style: { aspectRatio: String(ratio), width: `min(100%, 520px, ${(52 * ratio).toFixed(1)}vh)`, clipPath: coupe ? decoupe(coupe, 0) : '' } }, img);
     const curseur = h('input', { id: 'zoom', type: 'range', min: 1, max: ZOOM_MAX, step: 0.01, value: z, oninput: () => zoomer(+curseur.value) });
     const bouton = (texte, signe, delta) => h('button', { type: 'button', 'aria-label': texte, onclick: () => zoomer(z + delta) }, signe);
 

@@ -1,10 +1,10 @@
-import { h, chaine, jour, aujourdhui, nomDuMois } from './dom.js?v=5';
-import * as stock from './stockage.js?v=5';
-import { DISPOSITIONS, FORMATS, BORDURES, FONDS, MAX_PHOTOS, reglages, cadrage, agrandi, encre, emplacements } from './montage.js?v=5';
-import { alleger } from './images.js?v=5';
-import { journal } from './pdf.js?v=5';
-import { cadrer } from './cadreur.js?v=5';
-import { echanges } from './echanges.js?v=5';
+import { h, dessin, chaine, jour, aujourdhui, nomDuMois } from './dom.js?v=6';
+import * as stock from './stockage.js?v=6';
+import { DISPOSITIONS, FORMATS, BORDURES, FONDS, MAX_PHOTOS, reglages, cadrage, agrandi, encre, emplacements, surPapier, decoupe, accroches, PINCE } from './montage.js?v=6';
+import { alleger } from './images.js?v=6';
+import { journal } from './pdf.js?v=6';
+import { cadrer } from './cadreur.js?v=6';
+import { echanges } from './echanges.js?v=6';
 
 const racine = document.getElementById('app');
 const etat = { moi: null, role: null, page: 'mur', publications: [], adresse: () => '', info: '', brouillon: null, mois: '', pdf: null };
@@ -67,14 +67,16 @@ const vuePhoto = (f, src, alt, rayon = '') => h('span', { class: 'photo', style:
 
 function montage(p, adresse) {
   const m = reglages(p.montage);
-  const pola = m.disposition === 'polaroids';
-  const places = emplacements(p.photos.length, m.disposition);
+  const pola = surPapier(m.disposition);
+  const places = emplacements(p.photos.length, m.disposition, m.format);
+  const fil = accroches(p.photos.length, m), vueFil = fil && { class: 'fil', viewBox: `0 0 100 ${fil.haut}` };
   return h('div', { class: `montage${pola ? ' polaroids' : ''}`, style: { background: m.fond, padding: `${m.bordure / 2}px` } },
-    h('div', { class: 'cadre', style: { aspectRatio: m.format } }, p.photos.map((f, i) => {
-      const [x, y, w, ht, r] = places[i];
-      return h('div', { style: { left: `${x}%`, top: `${y}%`, width: `${w}%`, height: `${ht}%`, padding: pola ? '0' : `${m.bordure / 2}px`, transform: r ? `rotate(${r}deg)` : '' } },
-        vuePhoto(f, adresse(f), `Photo ${i + 1} de ${p.prenom || 'la publication'}`, pola ? '' : m.bordure ? '6px' : '0'));
-    })),
+    h('div', { class: 'cadre', style: { aspectRatio: m.format } },
+      fil && dessin(vueFil, fil.fils.map((d) => ['path', { d, fill: 'none', stroke: encre(m.fond), 'stroke-width': 0.6 }])), p.photos.map((f, i) => {
+      const [x, y, w, ht, r, forme] = places[i];
+      return h('div', { style: { left: `${x}%`, top: `${y}%`, width: `${w}%`, height: `${ht}%`, padding: pola || forme?.coupe ? '0' : `${m.bordure / 2}px`, transform: r ? `rotate(${r}deg)` : '', transformOrigin: forme?.attache ? '50% 0' : '', clipPath: forme?.coupe ? decoupe(forme.coupe, m.bordure / 2) : '' } },
+        vuePhoto(f, adresse(f), `Photo ${i + 1} de ${p.prenom || 'la publication'}`, pola ? '' : m.bordure && !forme?.coupe ? '6px' : '0'));
+    }), fil && dessin(vueFil, fil.pinces.map(([x, y, r]) => ['path', { d: PINCE, transform: `translate(${x} ${y}) rotate(${r})`, fill: '#D9A05B', stroke: '#8A5A2B', 'stroke-width': 0.3 }]))),
     m.titre.trim() && h('p', { class: 'titre-montage', style: { color: encre(m.fond) } }, m.titre));
 }
 const adresseDe = (f) => etat.adresse(f.chemin);
@@ -197,7 +199,7 @@ function atelier(p, sansPhoto) {
   async function recadrer(i) {
     if (occupe) return;
     const f = photos[i], place = apercu.querySelectorAll('.photo')[i];
-    const choisi = await cadrer({ src: vue(f), ratio: place.clientWidth / place.clientHeight, pos: f.pos, zoom: f.zoom, nom: `Photo ${i + 1}` });
+    const choisi = await cadrer({ src: vue(f), ratio: place.clientWidth / place.clientHeight, pos: f.pos, zoom: f.zoom, nom: `Photo ${i + 1}`, coupe: emplacements(photos.length, m.disposition, m.format)[i][5]?.coupe });
     if (choisi) { Object.assign(f, choisi); tracer(); }
   }
   function regler(cle, v) { m[cle] = v; tracer(); }
@@ -209,8 +211,9 @@ function atelier(p, sansPhoto) {
     options.hidden = !photos.length;
     dispositions.replaceChildren(h('span', { class: 'etiquette' }, 'Disposition'), h('div', { class: 'dispositions' }, DISPOSITIONS.map(([v, n]) =>
       h('button', { type: 'button', 'aria-pressed': m.disposition === v, onclick: () => regler('disposition', v) },
-        h('span', { class: 'schema', 'aria-hidden': 'true' }, emplacements(Math.max(photos.length, 3), v).map(([x, y, w, ht, r]) =>
-          h('i', { style: { left: `${x}%`, top: `${y}%`, width: `${w}%`, height: `${ht}%`, transform: `rotate(${r}deg)` } }))), n))));
+        h('span', { class: 'schema', 'aria-hidden': 'true' }, emplacements(Math.max(photos.length, 3), v).map(([x, y, w, ht, r, forme]) =>
+          h('i', { style: { left: `${x}%`, top: `${y}%`, width: `${w}%`, height: `${ht}%`, transform: `rotate(${r}deg)`, clipPath: forme?.coupe ? decoupe(forme.coupe, 1) : '', padding: forme?.coupe ? '0' : '' } })),
+        v === 'fil' && dessin({ class: 'fil', viewBox: '0 0 100 75', preserveAspectRatio: 'none' }, accroches(Math.max(photos.length, 3), reglages({ disposition: 'fil' })).fils.map((d) => ['path', { d, fill: 'none', stroke: 'currentColor', 'stroke-width': 2 }]))), n))));
     ordre.replaceChildren(h('span', { class: 'etiquette' }, 'Vos photos'), ...photos.map((f, i) => h('div', { class: 'photo-choisie' },
       vuePhoto(f, vue(f), `Photo ${i + 1}`),
       h('button', { type: 'button', class: 'cadrer', 'aria-label': `Cadrer la photo ${i + 1}`, onclick: () => recadrer(i) }, 'Cadrer'),

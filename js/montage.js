@@ -1,8 +1,10 @@
 // Dispositions des montages, partagées par le mur et le PDF.
-// Chaque emplacement est [x, y, largeur, hauteur, rotation], en pourcentage.
+// Chaque emplacement est [x, y, largeur, hauteur, rotation, forme], en pourcentage du cadre.
+// Forme, facultative : { coupe } pour une photo taillée en biais, { attache } pour une photo pendue par le haut.
 export const DISPOSITIONS = [
   ['mosaique', 'Mosaïque'], ['haut', 'Grande en haut'], ['gauche', 'Grande à gauche'], ['centre', 'Grande au centre'],
   ['bandes', 'En bandes'], ['colonnes', 'En colonnes'], ['zigzag', 'Zigzag'], ['polaroids', 'Polaroids'],
+  ['diagonales', 'Diagonales'], ['fil', 'Fil à linge'],
 ];
 export const FORMATS = [['4 / 3', 'Paysage'], ['1 / 1', 'Carré'], ['3 / 4', 'Portrait']];
 export const BORDURES = [[0, 'Aucune'], [6, 'Fines'], [18, 'Larges']];
@@ -42,10 +44,59 @@ export const encre = (fond) => {
   return 1.05 / l >= l / (clarte('#17352A') + 0.05) ? '#FFFFFF' : '#17352A';
 };
 
-export function emplacements(n, disposition) {
+export const surPapier = (disposition) => ['polaroids', 'fil'].includes(disposition); // photos à bord blanc
+
+// Des rangées de photos séparées par des coupes en biais, dans un sens puis dans l'autre.
+// `coupe` : bords gauche et droit de la photo, en haut puis en bas, en pourcentage de sa propre boîte.
+function diagonales(n) {
+  const rangees = n <= 3 ? [n] : n === 4 ? [2, 2] : n === 5 ? [2, 3] : [3, 3];
+  return rangees.flatMap((k, r) => {
+    const biais = (rangees.length > 1 ? 5 : k === 2 ? 10 : 7) * (r % 2 ? -1 : 1);
+    const bord = (i) => (i === 0 ? [0, 0] : i === k ? [100, 100] : [(i * 100) / k + biais, (i * 100) / k - biais]);
+    return Array.from({ length: k }, (_, i) => {
+      const [gh, gb] = bord(i), [dh, db] = bord(i + 1);
+      const x = Math.min(gh, gb), w = Math.max(dh, db) - x, h = 100 / rangees.length;
+      return [x, r * h, w, h, 0, { coupe: [gh, dh, db, gb].map((v) => ((v - x) / w) * 100) }];
+    });
+  });
+}
+// Les quatre coins d'une coupe : pourcentage en x et en y, puis sens du retrait qui laisse voir le fond.
+export const coins = (coupe) => coupe.map((x, i) => [x, i < 2 ? 0 : 100, i === 0 || i === 3 ? 1 : -1, i < 2 ? 1 : -1]);
+export const decoupe = (coupe, retrait) => `polygon(${coins(coupe).map(([x, y, sx, sy]) => `calc(${x}% + ${sx * retrait}px) calc(${y}% + ${sy * retrait}px)`).join(', ')})`;
+
+// Un ou plusieurs fils courbés, avec des photos accrochées. Mesures pour un cadre large de 100.
+function filALinge(n, format) {
+  const [a, b] = format.split(' / ').map(Number);
+  const haut = (100 * b) / a;
+  const lignes = (a > b ? { 1: [1], 2: [2], 3: [3], 4: [2, 2], 5: [2, 3], 6: [3, 3] }
+    : a === b ? { 1: [1], 2: [2], 3: [1, 2], 4: [2, 2], 5: [2, 3], 6: [3, 3] }
+      : { 1: [1], 2: [1, 1], 3: [1, 2], 4: [2, 2], 5: [1, 2, 2], 6: [2, 2, 2] })[n];
+  const bande = haut / lignes.length, creux = Math.min(4, bande * 0.06), marge = 4;
+  const hMax = bande - marge - creux - 4;
+  const fils = [], pinces = [], places = [];
+  lignes.forEach((k, l) => {
+    const pas = 96 / k;
+    const w = Math.min(pas * 0.86, hMax * 1.35), h = Math.min(hMax, w * 1.3);
+    const y0 = bande * l + marge + (hMax - h) * 0.4;
+    fils.push(`M0 ${y0} Q50 ${y0 + 2 * creux} 100 ${y0}`);
+    for (let i = 0; i < k; i++) {
+      const cx = 2 + pas * (i + 0.5), t = cx / 100, y = y0 + creux * 4 * t * (1 - t);
+      const angle = [-2.5, 2, -1.5, 3, -2, 2.5][places.length];
+      places.push([cx - w / 2, (y / haut) * 100, w, (h / haut) * 100, angle, { attache: true }]);
+      pinces.push([cx, y, angle]);
+    }
+  });
+  return { places, fils, pinces, haut };
+}
+export const PINCE = 'M-1.1 -3 h2.2 v6 h-2.2 z';
+// Le fil passe derrière les photos, les pinces devant.
+export const accroches = (n, m) => (m.disposition === 'fil' && n ? filALinge(n, m.format) : null);
+
+export function emplacements(n, disposition, format = '4 / 3') {
   const rangee = (k, x, y, w, h) => Array.from({ length: k }, (_, i) => [x + (i * w) / k, y, w / k, h, 0]);
   const colonne = (k, x, y, w, h) => Array.from({ length: k }, (_, i) => [x, y + (i * h) / k, w, h / k, 0]);
   if (n < 1) return [];
+  if (disposition === 'fil') return filALinge(n, format).places;
   if (disposition === 'polaroids') {
     return {
       1: [[14, 6, 72, 88, -3]],
@@ -58,6 +109,7 @@ export function emplacements(n, disposition) {
   }
   if (n === 1) return [[0, 0, 100, 100, 0]];
   switch (disposition) {
+    case 'diagonales': return diagonales(n);
     case 'haut': return [[0, 0, 100, 65, 0], ...rangee(n - 1, 0, 65, 100, 35)];
     case 'gauche': return [[0, 0, 65, 100, 0], ...colonne(n - 1, 65, 0, 35, 100)];
     case 'bandes': return colonne(n, 0, 0, 100, 100);

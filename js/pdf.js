@@ -1,6 +1,6 @@
-import { emplacements, reglages, cadrage, agrandi, encre } from './montage.js?v=5';
-import { charger, enJpeg } from './images.js?v=5';
-import { jour } from './dom.js?v=5';
+import { emplacements, reglages, cadrage, agrandi, encre, surPapier, coins, accroches, PINCE } from './montage.js?v=6';
+import { charger, enJpeg } from './images.js?v=6';
+import { jour } from './dom.js?v=6';
 
 // Une page A4 à 150 points par pouce, dessinée puis rangée dans le PDF.
 const L = 1240, H = 1754, MARGE = 84, LARGE = L - 2 * MARGE;
@@ -112,12 +112,23 @@ async function dessinerUne(c, bloc, haut, hauteur, adresse) {
       const url = URL.createObjectURL(await r.blob());
       try { return await charger(url); } finally { URL.revokeObjectURL(url); }
     }));
-    emplacements(images.length, m.disposition).forEach(([ex, ey, ew, eh, rot], i) => {
+    // Fil et pinces sont dessinés dans un repère large de 100, comme à l'écran.
+    const accroche = accroches(images.length, m);
+    const dansLeRepere = (faire) => { c.save(); c.translate(x, y + bord); c.scale(w / 100, w / 100); faire(); c.restore(); };
+    if (accroche) dansLeRepere(() => { c.strokeStyle = encre(m.fond); c.lineWidth = 0.6; accroche.fils.forEach((d) => c.stroke(new Path2D(d))); });
+    emplacements(images.length, m.disposition, m.format).forEach(([ex, ey, ew, eh, rot, forme], i) => {
       const w0 = (ew * w) / 100, h0 = (eh * hImg) / 100;
       c.save();
-      c.translate(x + (ex * w) / 100 + w0 / 2, y + bord + (ey * hImg) / 100 + h0 / 2);
+      const pivot = forme?.attache ? 0 : h0 / 2; // une photo pendue tourne autour de sa pince
+      c.translate(x + (ex * w) / 100 + w0 / 2, y + bord + (ey * hImg) / 100 + pivot);
       c.rotate((rot * Math.PI) / 180);
-      if (m.disposition === 'polaroids') {
+      c.translate(0, h0 / 2 - pivot);
+      if (forme?.coupe) {
+        c.beginPath();
+        coins(forme.coupe).forEach(([cx, cy, sx, sy]) => c.lineTo(-w0 / 2 + (cx * w0) / 100 + sx * bord, -h0 / 2 + (cy * h0) / 100 + sy * bord));
+        c.closePath(); c.clip();
+        photo(c, images[i], -w0 / 2, -h0 / 2, w0, h0, p.photos[i], 0);
+      } else if (surPapier(m.disposition)) {
         c.save();
         c.shadowColor = 'rgba(23,53,42,.3)'; c.shadowBlur = 22; c.shadowOffsetY = 6;
         c.fillStyle = '#fff'; c.fillRect(-w0 / 2, -h0 / 2, w0, h0);
@@ -128,6 +139,13 @@ async function dessinerUne(c, bloc, haut, hauteur, adresse) {
       }
       c.restore();
     });
+    if (accroche) dansLeRepere(() => accroche.pinces.forEach(([px, py, r]) => {
+      c.save();
+      c.translate(px, py); c.rotate((r * Math.PI) / 180);
+      c.fillStyle = '#D9A05B'; c.strokeStyle = '#8A5A2B'; c.lineWidth = 0.3;
+      c.fill(new Path2D(PINCE)); c.stroke(new Path2D(PINCE));
+      c.restore();
+    }));
     c.restore();
     c.fillStyle = encre(m.fond);
     c.font = police(700, grandTitre, 'Titres');
