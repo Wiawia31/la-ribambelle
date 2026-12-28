@@ -1,6 +1,6 @@
-import { emplacements, reglages, cadrage, encre } from './montage.js';
-import { charger, enJpeg } from './images.js';
-import { jour } from './dom.js';
+import { emplacements, reglages, cadrage, agrandi, encre } from './montage.js?v=3';
+import { charger, enJpeg } from './images.js?v=3';
+import { jour } from './dom.js?v=3';
 
 // Une page A4 à 150 points par pouce, dessinée puis rangée dans le PDF.
 const L = 1240, H = 1754, MARGE = 84, LARGE = L - 2 * MARGE;
@@ -25,9 +25,9 @@ function lignes(c, texte, largeur) {
   return sortie;
 }
 
-function photo(c, img, x, y, w, h, pos, rayon) {
-  const [px, py] = cadrage(pos).split(' ').map((v) => parseFloat(v) / 100);
-  const k = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+function photo(c, img, x, y, w, h, reglage, rayon) {
+  const [px, py] = cadrage(reglage.pos).split(' ').map((v) => parseFloat(v) / 100);
+  const k = Math.max(w / img.naturalWidth, h / img.naturalHeight) * agrandi(reglage.zoom);
   const lw = w / k, lh = h / k;
   c.save();
   c.beginPath();
@@ -122,9 +122,9 @@ async function dessinerUne(c, bloc, haut, hauteur, adresse) {
         c.shadowColor = 'rgba(23,53,42,.3)'; c.shadowBlur = 22; c.shadowOffsetY = 6;
         c.fillStyle = '#fff'; c.fillRect(-w0 / 2, -h0 / 2, w0, h0);
         c.restore();
-        photo(c, images[i], -w0 / 2 + 18, -h0 / 2 + 18, w0 - 36, h0 - 36, p.photos[i].pos, 4);
+        photo(c, images[i], -w0 / 2 + 18, -h0 / 2 + 18, w0 - 36, h0 - 36, p.photos[i], 4);
       } else {
-        photo(c, images[i], -w0 / 2 + bord, -h0 / 2 + bord, w0 - 2 * bord, h0 - 2 * bord, p.photos[i].pos, bord ? 12 : 0);
+        photo(c, images[i], -w0 / 2 + bord, -h0 / 2 + bord, w0 - 2 * bord, h0 - 2 * bord, p.photos[i], bord ? 12 : 0);
       }
       c.restore();
     });
@@ -168,12 +168,10 @@ function assembler(images) {
   return new Blob(morceaux, { type: 'application/pdf' });
 }
 
-// Du plus ancien au plus récent, deux publications par page quand elles restent lisibles.
-export async function journal(publications, adresse, avancer) {
+// Du plus ancien au plus récent d'après la date des photos, deux publications par page quand elles restent lisibles.
+export async function journal(publications, sousTitre, adresse, avancer) {
   await Promise.all([document.fonts.load('800 88px Titres'), document.fonts.load('400 46px Texte')]);
-  const liste = [...publications].reverse();
-  const debut = jour(liste[0].date_photos), fin = jour(liste.at(-1).date_photos, true);
-  const entete = liste[0].date_photos === liste.at(-1).date_photos ? `Les nouvelles du ${fin}` : `Les nouvelles du ${debut} au ${fin}`;
+  const liste = [...publications].sort((x, y) => x.date_photos.localeCompare(y.date_photos) || x.cree_le.localeCompare(y.cree_le));
   const images = [];
   for (let i = 0; i < liste.length;) {
     avancer(i + 1, liste.length);
@@ -185,8 +183,8 @@ export async function journal(publications, adresse, avancer) {
     let y = MARGE;
     if (i === 0) {
       c.fillStyle = '#17352A';
-      c.font = police(800, 88, 'Titres'); c.fillText('Pour Mamie', MARGE, y);
-      c.font = police(400, 38); c.fillText(entete, MARGE, y + 108);
+      c.font = police(800, 88, 'Titres'); c.fillText('Le mur familial', MARGE, y);
+      c.font = police(400, 38); c.fillText(sousTitre, MARGE, y + 108);
       y += 200;
     }
     const place = H - MARGE - y;

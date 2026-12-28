@@ -35,3 +35,5 @@ export function aujourdhui() {
   const t = new Date();
   return [t.getFullYear(), String(t.getMonth() + 1).padStart(2, '0'), String(t.getDate()).padStart(2, '0')].join('-');
 }
+const majuscule = (t) => t[0].toUpperCase() + t.slice(1);
+export const nomDuMois = (mois) => majuscule(local(`${mois}-01`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }));

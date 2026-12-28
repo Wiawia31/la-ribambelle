@@ -7,7 +7,7 @@ export const DISPOSITIONS = [
 export const FORMATS = [['4 / 3', 'Paysage'], ['1 / 1', 'Carré'], ['3 / 4', 'Portrait']];
 export const BORDURES = [[0, 'Aucune'], [6, 'Fines'], [18, 'Larges']];
 export const FONDS = [['#FFFFFF', 'Blanc'], ['#F2C230', 'Jaune'], ['#F3C3CE', 'Rose'], ['#BFE3EA', 'Bleu ciel'], ['#27395E', 'Bleu nuit'], ['#1F4D3A', 'Vert sapin']];
-export const CADRAGES = [['50% 50%', 'Centre'], ['50% 0%', 'Haut'], ['50% 100%', 'Bas'], ['0% 50%', 'Gauche'], ['100% 50%', 'Droite']];
+export const ZOOM_MAX = 4;
 export const MAX_PHOTOS = 6;
 
 const parmi = (liste, valeur) => (liste.some(([v]) => v === valeur) ? valeur : liste[0][0]);
@@ -22,7 +22,12 @@ export function reglages(m = {}) {
     titre: String(m.titre ?? '').slice(0, 60),
   };
 }
-export const cadrage = (pos) => parmi(CADRAGES, pos);
+// Point de la photo à garder, en pourcentages, et agrandissement choisis à la main.
+export function cadrage(pos) {
+  const m = /^(\d{1,3}(?:\.\d+)?)% (\d{1,3}(?:\.\d+)?)%$/.exec(pos ?? '');
+  return m ? `${Math.min(100, +m[1])}% ${Math.min(100, +m[2])}%` : '50% 50%';
+}
+export const agrandi = (zoom) => Math.min(ZOOM_MAX, Math.max(1, Number(zoom) || 1));
 export const encre = (fond) => (['#1F4D3A', '#27395E'].includes(fond) ? '#FFFFFF' : '#17352A');
 
 export function emplacements(n, disposition) {

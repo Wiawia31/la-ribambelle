@@ -32,8 +32,6 @@ nav button[aria-pressed=true] { background: #fff; border-color: #fff; }
 label, .etiquette { font-weight: 600; font-size: 17px; }
 input, textarea, select { width: 100%; min-width: 0; min-height: 50px; padding: 0 14px; border: 2px solid #fff; border-radius: 12px; background: #fff; color: var(--encre); font: 500 18px/1.4 Texte, system-ui, sans-serif; }
 textarea { padding: 12px 14px; resize: vertical; }
-input[type=checkbox] { width: 24px; min-height: 24px; height: 24px; flex: none; accent-color: var(--jaune); }
-.coche { display: flex; align-items: center; gap: 12px; min-height: 44px; }
 
 .sombre { background: var(--sapin); color: #fff; }
 .sombre button:not(.fort) { border-color: #fff; color: #fff; }
@@ -54,14 +52,16 @@ input[type=checkbox] { width: 24px; min-height: 24px; height: 24px; flex: none; 
 .schema i { position: absolute; padding: 1.5px; }
 .schema i::before { content: ''; display: block; height: 100%; border-radius: 2px; background: currentColor; }
 .photo-choisie { display: flex; align-items: center; gap: 8px; }
-.photo-choisie img { width: 56px; height: 46px; flex: none; object-fit: cover; border-radius: 8px; }
+.photo-choisie .photo { width: 56px; height: 46px; flex: none; border-radius: 8px; }
 .photo-choisie button { width: 46px; min-height: 46px; padding: 0; flex: none; font-size: 22px; line-height: 1; }
+.photo-choisie .cadrer { width: auto; flex: 1 1 auto; max-width: 160px; padding: 0 14px; font-size: 17px; }
 .sombre .pastille { width: 48px; padding: 0; border: 3px solid #fff; border-radius: 50%; }
 .sombre .pastille[aria-pressed=true] { box-shadow: 0 0 0 4px var(--sapin), 0 0 0 7px var(--jaune); }
 .message { min-height: 26px; font-weight: 600; }
 
-.mur { columns: 300px 3; column-gap: 24px; margin: 18px 0 32px; }
-.carte { break-inside: avoid; margin: 0 0 24px; padding: 12px; border-radius: 16px; background: #fff; }
+.mur { display: flex; align-items: flex-start; gap: 24px; margin: 18px 0 32px; }
+.mur > div { flex: 1 1 0; min-width: 0; max-width: 520px; display: grid; gap: 24px; }
+.carte { padding: 12px; border-radius: 16px; background: #fff; }
 .carte .legende { display: grid; gap: 6px; padding: 12px 6px 4px; }
 .carte .texte { white-space: pre-line; overflow-wrap: anywhere; }
 .carte .pied { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; font-size: 16px; color: var(--gris); }
@@ -70,14 +70,15 @@ input[type=checkbox] { width: 24px; min-height: 24px; height: 24px; flex: none; 
 .montage { border-radius: 10px; overflow: hidden; }
 .cadre { position: relative; width: 100%; }
 .cadre > div { position: absolute; }
-.cadre img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.polaroids img { border: 8px solid #fff; border-radius: 3px; box-shadow: 0 3px 10px rgb(23 53 42 / .3); }
+.photo { display: block; width: 100%; height: 100%; overflow: hidden; }
+.photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.a-cadrer .cadre > div { cursor: pointer; }
+.polaroids .photo { border: 8px solid #fff; border-radius: 3px; box-shadow: 0 3px 10px rgb(23 53 42 / .3); }
 .titre-montage { padding: 10px 8px 6px; text-align: center; font: 700 24px/1.2 Titres, system-ui, sans-serif; overflow-wrap: anywhere; }
-.separation { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
 
-.journal { display: flex; flex-wrap: wrap; gap: 40px; }
-.journal > div { flex: 1 1 300px; min-width: 0; display: grid; gap: 20px; align-content: start; justify-items: start; }
-.journal > .feuilles { flex: 2 1 460px; justify-items: stretch; }
+.export { display: flex; flex-wrap: wrap; gap: 40px; }
+.export > div { flex: 1 1 300px; min-width: 0; display: grid; gap: 20px; align-content: start; justify-items: start; }
+.export > .feuilles { flex: 2 1 460px; justify-items: stretch; }
 .feuille { display: grid; gap: 20px; padding: clamp(18px, 4vw, 40px); background: #fff; }
 .feuille .texte { font-size: clamp(22px, 3vw, 28px); line-height: 1.4; white-space: pre-line; overflow-wrap: anywhere; }
 .reglages { display: grid; gap: 16px; width: 100%; max-width: 420px; }
@@ -85,4 +86,27 @@ summary { min-height: 48px; display: inline-flex; align-items: center; padding: 
 summary::-webkit-details-marker { display: none; }
 .reglages { padding-top: 16px; }
 .reglages input { border-color: var(--sapin); }
-.aide { margin-top: 48px; }
+.admin { margin-top: 48px; }
+.choix-mois { width: 100%; max-width: 320px; }
+.choix-mois select { border-color: var(--sapin); }
+
+.echanges { display: grid; gap: 10px; margin-top: 4px; padding-top: 12px; border-top: 2px solid var(--fond); }
+.reactions, .actions, .emojis { display: flex; flex-wrap: wrap; gap: 8px; }
+.actions button { flex: 1 1 auto; }
+.reactions button { min-height: 40px; padding: 0 12px; font-weight: 500; text-align: left; overflow-wrap: anywhere; }
+.reactions button[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--sapin); font-weight: 700; }
+.emojis { display: grid; grid-template-columns: repeat(4, 1fr); }
+.emojis button { min-height: 52px; padding: 0; font-size: 26px; }
+.commentaires { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; font-size: 17px; }
+.commentaires p { white-space: pre-line; overflow-wrap: anywhere; }
+.carte button.lien { min-height: 36px; padding: 0; background: none; color: var(--gris); font-size: 15px; font-weight: 600; text-decoration: underline; justify-self: start; }
+.echanges input, .echanges textarea { border-color: var(--sapin); }
+
+.fenetre { width: min(600px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 24px); overflow: auto; padding: 20px; border: 0; border-radius: 20px; }
+.fenetre[open] { display: grid; gap: 16px; }
+.fenetre::backdrop { background: rgb(10 25 19 / .75); }
+.cadreur { position: relative; justify-self: center; overflow: hidden; border-radius: 10px; background: #000; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.cadreur img { position: absolute; top: 0; left: 0; max-width: none; pointer-events: none; }
+.zoom { display: flex; align-items: center; gap: 12px; }
+.zoom button { width: 52px; padding: 0; flex: none; font-size: 26px; line-height: 1; }
+.zoom input { padding: 0; border: 0; background: none; accent-color: var(--jaune); }
