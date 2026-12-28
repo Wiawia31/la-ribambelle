@@ -1,10 +1,10 @@
-import { h, chaine, jour, aujourdhui, nomDuMois } from './dom.js?v=3';
-import * as stock from './stockage.js?v=3';
-import { DISPOSITIONS, FORMATS, BORDURES, FONDS, MAX_PHOTOS, reglages, cadrage, agrandi, encre, emplacements } from './montage.js?v=3';
-import { alleger } from './images.js?v=3';
-import { journal } from './pdf.js?v=3';
-import { cadrer } from './cadreur.js?v=3';
-import { echanges } from './echanges.js?v=3';
+import { h, chaine, jour, aujourdhui, nomDuMois } from './dom.js?v=4';
+import * as stock from './stockage.js?v=4';
+import { DISPOSITIONS, FORMATS, BORDURES, FONDS, MAX_PHOTOS, reglages, cadrage, agrandi, encre, emplacements } from './montage.js?v=4';
+import { alleger } from './images.js?v=4';
+import { journal } from './pdf.js?v=4';
+import { cadrer } from './cadreur.js?v=4';
+import { echanges } from './echanges.js?v=4';
 
 const racine = document.getElementById('app');
 const etat = { moi: null, role: null, page: 'mur', publications: [], adresse: () => '', info: '', brouillon: null, mois: '', pdf: null };
@@ -89,7 +89,7 @@ const carte = (p) => h('article', { class: 'carte' },
     echanges(p, { moi: etat.moi, gestion: etat.role === 'gestion', prenom: prenomConnu, retenir: retenirPrenom, expliquer })));
 
 const choixPhotos = (nom, classe, action) => h('label', { class: `bouton ${classe}` }, nom,
-  h('input', { type: 'file', accept: 'image/*', multiple: true, onchange: (e) => { const f = [...e.target.files]; e.target.value = ''; if (f.length) action(f); } }));
+  h('input', { type: 'file', accept: 'image/*,.heic,.heif', multiple: true, onchange: (e) => { const f = [...e.target.files]; e.target.value = ''; if (f.length) action(f); } }));
 
 // Les cartes se rangent de gauche à droite, pour que les plus récentes restent toutes en haut.
 const nombreDeColonnes = () => Math.min(3, Math.max(1, Math.floor((Math.min(innerWidth, 1180) - 24) / 324)));
@@ -226,7 +226,7 @@ function atelier(p, sansPhoto) {
         temporaires.add(url);
         photos.push({ blob, apercu: url, pos: '50% 50%', zoom: 1 });
         tracer();
-      } catch { souci = `« ${f.name} » n'a pas pu être lue. Essayez avec une photo JPEG ou PNG.`; }
+      } catch { souci = `« ${f.name} » n'a pas pu être lue. Essayez avec une photo JPEG, PNG ou HEIC.`; }
     }
     bloquer(false, souci);
   }
