@@ -91,6 +91,8 @@ summary::-webkit-details-marker { display: none; }
 .reglages { padding-top: 16px; }
 .reglages input { border-color: var(--sapin); }
 .admin { margin-top: 48px; }
+.sauvegarde { justify-items: start; padding-bottom: 16px; border-bottom: 2px solid #cbd9c6; }
+.sauvegarde a { color: inherit; }
 .choix-mois { width: 100%; max-width: 320px; }
 .choix-mois select { border-color: var(--sapin); }
 

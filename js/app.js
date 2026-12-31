@@ -1,10 +1,11 @@
-import { h, dessin, chaine, jour, aujourdhui, nomDuMois } from './dom.js?v=6';
-import * as stock from './stockage.js?v=6';
-import { DISPOSITIONS, FORMATS, BORDURES, FONDS, MAX_PHOTOS, reglages, cadrage, agrandi, encre, emplacements, surPapier, decoupe, accroches, PINCE } from './montage.js?v=6';
-import { alleger } from './images.js?v=6';
-import { journal } from './pdf.js?v=6';
-import { cadrer } from './cadreur.js?v=6';
-import { echanges } from './echanges.js?v=6';
+import { h, dessin, chaine, jour, aujourdhui, nomDuMois } from './dom.js?v=7';
+import * as stock from './stockage.js?v=7';
+import { DISPOSITIONS, FORMATS, BORDURES, FONDS, MAX_PHOTOS, reglages, cadrage, agrandi, encre, emplacements, surPapier, decoupe, accroches, PINCE } from './montage.js?v=7';
+import { alleger } from './images.js?v=7';
+import { journal } from './pdf.js?v=7';
+import { sauvegarder } from './sauvegarde.js?v=7';
+import { cadrer } from './cadreur.js?v=7';
+import { echanges } from './echanges.js?v=7';
 
 const racine = document.getElementById('app');
 const etat = { moi: null, role: null, page: 'mur', publications: [], adresse: () => '', info: '', brouillon: null, mois: '', pdf: null };
@@ -125,11 +126,34 @@ function mur() {
   ];
 }
 
+// Une sauvegarde sur l'ordinateur, car une suppression sur le mur est définitive.
+let lienSauvegarde = '';
+function blocSauvegarde() {
+  const message = h('p', { class: 'message', role: 'status' });
+  const bouton = h('button', { type: 'button', class: 'fort', onclick: async () => {
+    bouton.disabled = true;
+    message.textContent = 'Préparation…';
+    try {
+      await rafraichir();
+      const { blob, photos, manquantes } = await sauvegarder(etat.publications, etat.adresse, aujourdhui(), (i, t) => { message.textContent = `Photo ${i} sur ${t}…`; });
+      if (lienSauvegarde) URL.revokeObjectURL(lienSauvegarde);
+      lienSauvegarde = URL.createObjectURL(blob);
+      const nom = `la-ribambelle-${aujourdhui()}.zip`;
+      h('a', { href: lienSauvegarde, download: nom }).click();
+      const poids = (blob.size / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+      message.replaceChildren(manquantes ? `Attention, ${manquantes} ${manquantes > 1 ? 'photos manquent' : 'photo manque'} dans la sauvegarde. Réessayez plus tard. ` : `Sauvegarde prête : ${photos} ${photos > 1 ? 'photos' : 'photo'}, ${poids} Mo. `,
+        h('a', { href: lienSauvegarde, download: nom }, 'Télécharger à nouveau'));
+    } catch (e) { message.textContent = expliquer(e); }
+    bouton.disabled = false;
+  } }, 'Tout sauvegarder');
+  return h('div', { class: 'pile sauvegarde' }, h('p', {}, 'Téléchargez toutes les photos et tous les textes du mur dans un fichier zip, à garder sur votre ordinateur.'), bouton, message);
+}
+
 // Un appareil ne modifie que ses propres publications. Le mot de gestion lève cette limite.
 function accesAdmin() {
   if (etat.role === 'gestion') {
     return h('details', { class: 'admin' }, h('summary', {}, 'Accès admin'),
-      h('div', { class: 'reglages' }, h('p', {}, "Cet appareil a l'accès admin : vous pouvez modifier et supprimer toutes les publications."), reglagesFamille()));
+      h('div', { class: 'reglages' }, h('p', {}, "Cet appareil a l'accès admin : vous pouvez modifier et supprimer toutes les publications."), blocSauvegarde(), reglagesFamille()));
   }
   const message = h('p', { class: 'message', role: 'status' });
   const champ = h('input', { id: 'gestion', type: 'text', required: true, maxLength: 60, autocomplete: 'off', autocapitalize: 'none', spellcheck: false });
@@ -386,7 +410,7 @@ async function demarrer() {
 // Au retour sur la page, on reprend les nouveautés, sauf si quelqu'un est en train d'écrire.
 const saisieEnCours = () => document.activeElement?.matches('input, textarea, select') || [...document.querySelectorAll('.echanges textarea')].some((t) => t.value.trim());
 document.addEventListener('visibilitychange', async () => {
-  if (document.visibilityState !== 'visible' || !etat.role || etat.brouillon || etat.pdf || saisieEnCours()) return;
+  if (document.visibilityState !== 'visible' || !etat.role || etat.brouillon || etat.pdf || document.querySelector('.admin[open]') || saisieEnCours()) return;
   try { await rafraichir(); if (!etat.brouillon && !etat.pdf && !saisieEnCours()) dessiner(); } catch (e) { console.error(e); }
 });
 demarrer();
