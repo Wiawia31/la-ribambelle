@@ -1,13 +1,13 @@
-import { h, dessin, chaine, jour, aujourdhui, nomDuMois } from './dom.js?v=9';
-import * as stock from './stockage.js?v=9';
-import { DISPOSITIONS, FORMATS, BORDURES, FONDS, MAX_PHOTOS, reglages, cadrage, agrandi, encre, emplacements, surPapier, decoupe, accroches, PINCE } from './montage.js?v=9';
-import { alleger } from './images.js?v=9';
-import { journal } from './pdf.js?v=9';
-import { DEFIS, defiDuMoment, defiDe, moisDe } from './defis.js?v=9';
-import { decor } from './saison.js?v=9';
-import { sauvegarder } from './sauvegarde.js?v=9';
-import { cadrer } from './cadreur.js?v=9';
-import { echanges } from './echanges.js?v=9';
+import { h, dessin, chaine, jour, aujourdhui, nomDuMois } from './dom.js?v=10';
+import * as stock from './stockage.js?v=10';
+import { DISPOSITIONS, FORMATS, BORDURES, FONDS, MAX_PHOTOS, reglages, cadrage, agrandi, encre, emplacements, surPapier, decoupe, accroches, PINCE } from './montage.js?v=10';
+import { alleger } from './images.js?v=10';
+import { journal } from './pdf.js?v=10';
+import { DEFIS, defiDuMoment, defiDe, moisDe } from './defis.js?v=10';
+import { decor } from './saison.js?v=10';
+import { sauvegarder } from './sauvegarde.js?v=10';
+import { cadrer } from './cadreur.js?v=10';
+import { echanges } from './echanges.js?v=10';
 
 const racine = document.getElementById('app');
 const etat = { moi: null, role: null, page: 'mur', publications: [], adresse: () => '', info: '', brouillon: null, mois: '', defi: null, pdf: null };
@@ -126,12 +126,13 @@ const participer = (d) => choixPhotos('Participer', 'fort', (f) => { commencer(n
 
 function carteDefi(d) {
   const liste = reponses(d), avecPhoto = liste.filter((p) => p.photos.length), n = liste.length;
+  const compte = n ? `${n} ${n > 1 ? 'réponses' : 'réponse'}` : 'Aucune réponse';
   return h('section', { class: 'defi', 'aria-label': d.nom, onclick: (e) => { if (!e.target.closest('button, label')) ouvrirDefi(d); } },
     h('div', { class: 'defi-tete' }, h('span', { class: 'defi-emoji', 'aria-hidden': 'true' }, d.emoji),
       h('div', {}, h('p', { class: 'defi-nom' }, d.nom), h('h2', {}, d.titre), h('p', {}, d.consigne))),
     avecPhoto.length > 0 && h('div', { class: 'defi-photos' }, avecPhoto.slice(0, 4).map((p) => h('figure', {}, vuePhoto(p.photos[0], adresseDe(p.photos[0]), `Réponse de ${p.prenom}`, '10px'), h('figcaption', {}, p.prenom)))),
     h('div', { class: 'rang' }, participer(d),
-      h('button', { type: 'button', onclick: () => ouvrirDefi(d) }, n ? `Voir ${n > 1 ? `les ${n} réponses` : 'la réponse'}` : 'Voir le défi')));
+      h('button', { type: 'button', class: 'defi-lien', 'aria-label': `Ouvrir le défi, ${compte.toLowerCase()}`, onclick: () => ouvrirDefi(d) }, `${compte} ›`)));
 }
 
 function anciensDefis() {

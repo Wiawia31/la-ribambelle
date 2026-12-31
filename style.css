@@ -91,6 +91,8 @@ input[type=checkbox] { width: 24px; min-height: 24px; height: 24px; flex: none; 
 .defi figure { margin: 0; text-align: center; font-size: 15px; font-weight: 600; }
 .defi figcaption { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .defi .photo { aspect-ratio: 1; height: auto; margin-bottom: 4px; }
+.defi .rang { justify-content: space-between; }
+.defi .defi-lien { padding: 0 6px; border-color: transparent; color: var(--gris); font-weight: 600; }
 .defi + .mur { margin-top: 28px; }
 .anciens { margin-top: 48px; }
 .anciens .rang { padding-top: 16px; }
@@ -155,5 +157,4 @@ summary::-webkit-details-marker { display: none; }
   .accueil .rang, .defi .rang { gap: 8px; }
   .accueil .grand { flex: 1 1 auto; justify-content: center; min-height: 54px; padding: 0 10px; font-size: 17px; }
   .defi { padding: 14px; gap: 12px; }
-  .defi .rang > * { flex: 1 1 auto; justify-content: center; padding: 0 10px; font-size: 16px; }
 }

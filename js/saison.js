@@ -1,4 +1,4 @@
-import { h } from './dom.js?v=9';
+import { h } from './dom.js?v=10';
 
 const DECORS = {
   hiver: ['❄️', '⛄'], printemps: ['🌸', '🐣'], ete: ['☀️', '🐚'], automne: ['🍂', '🍄'], halloween: ['🦇', '🎃'],

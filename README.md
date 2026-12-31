@@ -12,4 +12,4 @@ Un mur de photos familial, avec réactions et commentaires, et un export PDF par
 Pour essayer en local : `python3 -m http.server`, puis ouvrir `http://localhost:8000`.
 
 À chaque mise à jour, augmentez partout le numéro `?v=` (dans `index.html` et les lignes `import` de `js/`), pour que les navigateurs prennent tous les fichiers neufs en même temps :
-`sed -i 's/?v=9/?v=10/' index.html js/*.js`
+`sed -i 's/?v=10/?v=11/' index.html js/*.js`
