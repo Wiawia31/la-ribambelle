@@ -92,7 +92,9 @@ input[type=checkbox] { width: 24px; min-height: 24px; height: 24px; flex: none; 
 .defi figcaption { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .defi .photo { aspect-ratio: 1; height: auto; margin-bottom: 4px; }
 .defi + .mur { margin-top: 28px; }
-.carte button.etiquette-defi { justify-self: start; min-height: 36px; padding: 0 12px; background: #fdf0c4; font-size: 15px; }
+.anciens { margin-top: 48px; }
+.anciens .rang { padding-top: 16px; }
+.anciens + .admin { margin-top: 16px; }
 .message { min-height: 26px; font-weight: 600; }
 
 .mur { display: flex; align-items: flex-start; gap: 24px; margin: 18px 0 32px; }

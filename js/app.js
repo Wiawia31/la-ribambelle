@@ -1,13 +1,13 @@
-import { h, dessin, chaine, jour, aujourdhui, nomDuMois } from './dom.js?v=8';
-import * as stock from './stockage.js?v=8';
-import { DISPOSITIONS, FORMATS, BORDURES, FONDS, MAX_PHOTOS, reglages, cadrage, agrandi, encre, emplacements, surPapier, decoupe, accroches, PINCE } from './montage.js?v=8';
-import { alleger } from './images.js?v=8';
-import { journal } from './pdf.js?v=8';
-import { defiDuMoment, defiDe, moisDe } from './defis.js?v=8';
-import { decor } from './saison.js?v=8';
-import { sauvegarder } from './sauvegarde.js?v=8';
-import { cadrer } from './cadreur.js?v=8';
-import { echanges } from './echanges.js?v=8';
+import { h, dessin, chaine, jour, aujourdhui, nomDuMois } from './dom.js?v=9';
+import * as stock from './stockage.js?v=9';
+import { DISPOSITIONS, FORMATS, BORDURES, FONDS, MAX_PHOTOS, reglages, cadrage, agrandi, encre, emplacements, surPapier, decoupe, accroches, PINCE } from './montage.js?v=9';
+import { alleger } from './images.js?v=9';
+import { journal } from './pdf.js?v=9';
+import { DEFIS, defiDuMoment, defiDe, moisDe } from './defis.js?v=9';
+import { decor } from './saison.js?v=9';
+import { sauvegarder } from './sauvegarde.js?v=9';
+import { cadrer } from './cadreur.js?v=9';
+import { echanges } from './echanges.js?v=9';
 
 const racine = document.getElementById('app');
 const etat = { moi: null, role: null, page: 'mur', publications: [], adresse: () => '', info: '', brouillon: null, mois: '', defi: null, pdf: null };
@@ -88,7 +88,6 @@ const peutModifier = (p) => p.auteur === etat.moi || etat.role === 'gestion';
 const carte = (p) => h('article', { class: 'carte' },
   p.photos.length > 0 && montage(p, adresseDe),
   h('div', { class: 'legende' },
-    defiDe(p) && etat.page !== 'defi' && h('button', { type: 'button', class: 'etiquette-defi', onclick: () => ouvrirDefi(defiDe(p)) }, `${defiDe(p).emoji} ${defiDe(p).nom}`),
     p.texte && h('p', { class: 'texte' }, p.texte),
     h('div', { class: 'pied' }, h('p', {}, h('strong', {}, p.prenom), `, ${jour(p.date_photos)}`),
       peutModifier(p) && h('button', { type: 'button', 'aria-label': `Modifier la publication de ${p.prenom} du ${jour(p.date_photos)}`, onclick: () => commencer(p) }, 'Modifier')),
@@ -135,6 +134,12 @@ function carteDefi(d) {
       h('button', { type: 'button', onclick: () => ouvrirDefi(d) }, n ? `Voir ${n > 1 ? `les ${n} réponses` : 'la réponse'}` : 'Voir le défi')));
 }
 
+function anciensDefis() {
+  const passes = DEFIS.filter((d) => d.fin < aujourdhui() && reponses(d).length).reverse();
+  return passes.length > 0 && h('details', { class: 'anciens' }, h('summary', {}, 'Anciens défis'),
+    h('div', { class: 'rang' }, passes.map((d) => h('button', { type: 'button', onclick: () => ouvrirDefi(d) }, `${d.emoji} ${d.titre} (${nomDuMois(d.mois).toLowerCase()})`))));
+}
+
 function pageDefi() {
   const d = etat.defi, liste = reponses(d);
   return [
@@ -149,7 +154,8 @@ function pageDefi() {
 }
 
 function mur() {
-  const defi = defiDuMoment(aujourdhui());
+  // Les réponses au défi restent dans le défi : le mur ne montre que les autres publications.
+  const defi = defiDuMoment(aujourdhui()), liste = etat.publications.filter((p) => !defiDe(p));
   return [
     h('section', { class: 'accueil', id: 'accueil' },
       h('div', { class: 'decore' }, decor(aujourdhui()), h('h1', {}, 'Le mur familial'), h('p', {}, 'Partagez vos photos et vos nouvelles avec toute la famille.'),
@@ -159,8 +165,9 @@ function mur() {
         h('button', { type: 'button', class: 'grand', onclick: () => commencer(null, true) }, 'Écrire un mot'))),
     etat.brouillon?.element,
     !etat.brouillon && defi && carteDefi(defi),
-    etat.publications.length > 0 && colonnes(etat.publications),
-    !etat.publications.length && !etat.brouillon && h('p', {}, 'Le mur est encore vide. À vous de commencer !'),
+    liste.length > 0 && colonnes(liste),
+    !liste.length && !etat.brouillon && h('p', {}, 'Le mur est encore vide. À vous de commencer !'),
+    !etat.brouillon && anciensDefis(),
     !etat.brouillon && accesAdmin(),
   ];
 }
@@ -386,7 +393,7 @@ function atelier(p, sansPhoto, defiChoisi) {
     }
     if (!p) retenirPrenom(nom);
     await rafraichir().catch(console.error);
-    finir(p ? 'Modification enregistrée.' : "C'est sur le mur !");
+    finir(participe?.checked ? "C'est dans le défi !" : p ? 'Modification enregistrée.' : "C'est sur le mur !");
   }
 
   async function retirer() {

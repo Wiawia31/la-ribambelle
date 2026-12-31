@@ -1,5 +1,5 @@
 // Les défis du mois. La carte s'affiche en haut du mur entre `debut` et `fin` inclus.
-// Ensuite, les réponses restent sur le mur, et leur étiquette ouvre toujours le défi.
+// Ensuite, le défi se retrouve dans « Anciens défis », en bas du mur.
 export const DEFIS = [
   { mois: '2027-01', debut: '2026-12-31', fin: '2027-01-31', nom: 'Défi de janvier', emoji: '👑', titre: 'La galette des Rois', consigne: 'Montrez votre plus belle galette ou couronne.' },
 ];

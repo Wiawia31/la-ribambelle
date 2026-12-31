@@ -1,6 +1,6 @@
-import { emplacements, reglages, cadrage, agrandi, encre, surPapier, coins, accroches, PINCE } from './montage.js?v=8';
-import { charger, enJpeg } from './images.js?v=8';
-import { jour } from './dom.js?v=8';
+import { emplacements, reglages, cadrage, agrandi, encre, surPapier, coins, accroches, PINCE } from './montage.js?v=9';
+import { charger, enJpeg } from './images.js?v=9';
+import { jour } from './dom.js?v=9';
 
 // Une page A4 à 150 points par pouce, dessinée puis rangée dans le PDF.
 const L = 1240, H = 1754, MARGE = 84, LARGE = L - 2 * MARGE;

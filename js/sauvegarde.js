@@ -1,4 +1,4 @@
-import { jour } from './dom.js?v=8';
+import { jour } from './dom.js?v=9';
 
 const TABLE = Uint32Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c; });
 const crc32 = (octets) => { let c = -1; for (const o of octets) c = TABLE[(c ^ o) & 255] ^ (c >>> 8); return (c ^ -1) >>> 0; };
