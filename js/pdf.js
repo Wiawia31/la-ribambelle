@@ -1,6 +1,6 @@
-import { emplacements, reglages, cadrage, agrandi, encre, surPapier, coins, accroches, PINCE } from './montage.js?v=7';
-import { charger, enJpeg } from './images.js?v=7';
-import { jour } from './dom.js?v=7';
+import { emplacements, reglages, cadrage, agrandi, encre, surPapier, coins, accroches, PINCE } from './montage.js?v=8';
+import { charger, enJpeg } from './images.js?v=8';
+import { jour } from './dom.js?v=8';
 
 // Une page A4 à 150 points par pouce, dessinée puis rangée dans le PDF.
 const L = 1240, H = 1754, MARGE = 84, LARGE = L - 2 * MARGE;
@@ -187,38 +187,43 @@ function assembler(images) {
 }
 
 // Du plus ancien au plus récent d'après la date des photos, deux publications par page quand elles restent lisibles.
-export async function journal(publications, sousTitre, adresse, avancer) {
+// Chaque partie, avec son titre, commence sur une nouvelle page.
+export async function journal(parties, adresse, avancer) {
   await Promise.all([document.fonts.load('800 88px Titres'), document.fonts.load('400 46px Texte')]);
-  const liste = [...publications].sort((x, y) => x.date_photos.localeCompare(y.date_photos) || x.cree_le.localeCompare(y.cree_le));
-  const images = [];
-  for (let i = 0; i < liste.length;) {
-    avancer(i + 1, liste.length);
-    const toile = document.createElement('canvas');
-    toile.width = L; toile.height = H;
-    const c = toile.getContext('2d');
-    c.fillStyle = '#fff'; c.fillRect(0, 0, L, H);
-    c.textBaseline = 'top';
-    let y = MARGE;
-    if (i === 0) {
-      c.fillStyle = '#17352A';
-      c.font = police(800, 88, 'Titres'); c.fillText('Le mur familial', MARGE, y);
-      c.font = police(400, 38); c.fillText(sousTitre, MARGE, y + 108);
-      y += 200;
+  const images = [], total = parties.reduce((n, p) => n + p.publications.length, 0);
+  let faites = 0;
+  for (const { titre, sousTitre, publications } of parties) {
+    const liste = [...publications].sort((x, y) => x.date_photos.localeCompare(y.date_photos) || x.cree_le.localeCompare(y.cree_le));
+    for (let i = 0; i < liste.length;) {
+      avancer(faites + i + 1, total);
+      const toile = document.createElement('canvas');
+      toile.width = L; toile.height = H;
+      const c = toile.getContext('2d');
+      c.fillStyle = '#fff'; c.fillRect(0, 0, L, H);
+      c.textBaseline = 'top';
+      let y = MARGE;
+      if (i === 0) {
+        c.fillStyle = '#17352A';
+        c.font = police(800, 88, 'Titres'); c.fillText(titre, MARGE, y);
+        c.font = police(400, 38); c.fillText(sousTitre, MARGE, y + 108);
+        y += 200;
+      }
+      const place = H - MARGE - y;
+      const paire = i + 1 < liste.length && partager(c, liste[i], liste[i + 1], place);
+      if (paire) {
+        const [[un, h1], [deux, h2]] = paire;
+        await dessinerUne(c, un, y, h1, adresse);
+        y += h1 + BLANC / 2;
+        c.fillStyle = '#D5DFD3'; c.fillRect(MARGE, y - 1, LARGE, 2);
+        await dessinerUne(c, deux, y + BLANC / 2, h2, adresse);
+        i += 2;
+      } else {
+        await dessinerUne(c, composer(c, liste[i], 'seule'), y, place, adresse);
+        i += 1;
+      }
+      images.push(new Uint8Array(await (await enJpeg(toile, 0.86)).arrayBuffer()));
     }
-    const place = H - MARGE - y;
-    const paire = i + 1 < liste.length && partager(c, liste[i], liste[i + 1], place);
-    if (paire) {
-      const [[un, h1], [deux, h2]] = paire;
-      await dessinerUne(c, un, y, h1, adresse);
-      y += h1 + BLANC / 2;
-      c.fillStyle = '#D5DFD3'; c.fillRect(MARGE, y - 1, LARGE, 2);
-      await dessinerUne(c, deux, y + BLANC / 2, h2, adresse);
-      i += 2;
-    } else {
-      await dessinerUne(c, composer(c, liste[i], 'seule'), y, place, adresse);
-      i += 1;
-    }
-    images.push(new Uint8Array(await (await enJpeg(toile, 0.86)).arrayBuffer()));
+    faites += liste.length;
   }
   return { blob: assembler(images), pages: images.length };
 }

@@ -1,4 +1,4 @@
-import { jour } from './dom.js?v=7';
+import { jour } from './dom.js?v=8';
 
 const TABLE = Uint32Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c; });
 const crc32 = (octets) => { let c = -1; for (const o of octets) c = TABLE[(c ^ o) & 255] ^ (c >>> 8); return (c ^ -1) >>> 0; };
@@ -65,6 +65,7 @@ export async function sauvegarder(publications, adresse, aujourdhui, avancer) {
     textes.push([
       `${p.prenom}, ${jour(p.date_photos, true)}`,
       p.montage?.titre?.trim() && p.photos.length && `Titre : ${p.montage.titre.trim()}`,
+      p.defi && `Réponse au défi du mois ${p.defi}`,
       p.texte,
       noms.length && `Photos : ${noms.join(', ')}`,
       p.reactions.length && `Réactions : ${p.reactions.map((r) => `${r.emoji} ${r.prenom}`).join(', ')}`,

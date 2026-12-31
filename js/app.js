@@ -1,14 +1,16 @@
-import { h, dessin, chaine, jour, aujourdhui, nomDuMois } from './dom.js?v=7';
-import * as stock from './stockage.js?v=7';
-import { DISPOSITIONS, FORMATS, BORDURES, FONDS, MAX_PHOTOS, reglages, cadrage, agrandi, encre, emplacements, surPapier, decoupe, accroches, PINCE } from './montage.js?v=7';
-import { alleger } from './images.js?v=7';
-import { journal } from './pdf.js?v=7';
-import { sauvegarder } from './sauvegarde.js?v=7';
-import { cadrer } from './cadreur.js?v=7';
-import { echanges } from './echanges.js?v=7';
+import { h, dessin, chaine, jour, aujourdhui, nomDuMois } from './dom.js?v=8';
+import * as stock from './stockage.js?v=8';
+import { DISPOSITIONS, FORMATS, BORDURES, FONDS, MAX_PHOTOS, reglages, cadrage, agrandi, encre, emplacements, surPapier, decoupe, accroches, PINCE } from './montage.js?v=8';
+import { alleger } from './images.js?v=8';
+import { journal } from './pdf.js?v=8';
+import { defiDuMoment, defiDe, moisDe } from './defis.js?v=8';
+import { decor } from './saison.js?v=8';
+import { sauvegarder } from './sauvegarde.js?v=8';
+import { cadrer } from './cadreur.js?v=8';
+import { echanges } from './echanges.js?v=8';
 
 const racine = document.getElementById('app');
-const etat = { moi: null, role: null, page: 'mur', publications: [], adresse: () => '', info: '', brouillon: null, mois: '', pdf: null };
+const etat = { moi: null, role: null, page: 'mur', publications: [], adresse: () => '', info: '', brouillon: null, mois: '', defi: null, pdf: null };
 const prenomConnu = () => localStorage.getItem('ribambelle-prenom') ?? '';
 const retenirPrenom = (nom) => localStorage.setItem('ribambelle-prenom', nom);
 const montrer = (...e) => racine.replaceChildren(...e);
@@ -86,6 +88,7 @@ const peutModifier = (p) => p.auteur === etat.moi || etat.role === 'gestion';
 const carte = (p) => h('article', { class: 'carte' },
   p.photos.length > 0 && montage(p, adresseDe),
   h('div', { class: 'legende' },
+    defiDe(p) && etat.page !== 'defi' && h('button', { type: 'button', class: 'etiquette-defi', onclick: () => ouvrirDefi(defiDe(p)) }, `${defiDe(p).emoji} ${defiDe(p).nom}`),
     p.texte && h('p', { class: 'texte' }, p.texte),
     h('div', { class: 'pied' }, h('p', {}, h('strong', {}, p.prenom), `, ${jour(p.date_photos)}`),
       peutModifier(p) && h('button', { type: 'button', 'aria-label': `Modifier la publication de ${p.prenom} du ${jour(p.date_photos)}`, onclick: () => commencer(p) }, 'Modifier')),
@@ -111,15 +114,51 @@ function colonnes(publications) {
 }
 addEventListener('resize', () => ranger());
 
-function mur() {
+/* Défi du mois */
+
+const reponses = (d) => etat.publications.filter((p) => p.defi === d.mois);
+function ouvrirDefi(d) {
+  etat.brouillon?.fermer();
+  Object.assign(etat, { page: 'defi', defi: d, info: '', brouillon: null });
+  dessiner();
+  scrollTo(0, 0);
+}
+const participer = (d) => choixPhotos('Participer', 'fort', (f) => { commencer(null, false, d); etat.brouillon.recevoir(f); });
+
+function carteDefi(d) {
+  const liste = reponses(d), avecPhoto = liste.filter((p) => p.photos.length), n = liste.length;
+  return h('section', { class: 'defi', 'aria-label': d.nom, onclick: (e) => { if (!e.target.closest('button, label')) ouvrirDefi(d); } },
+    h('div', { class: 'defi-tete' }, h('span', { class: 'defi-emoji', 'aria-hidden': 'true' }, d.emoji),
+      h('div', {}, h('p', { class: 'defi-nom' }, d.nom), h('h2', {}, d.titre), h('p', {}, d.consigne))),
+    avecPhoto.length > 0 && h('div', { class: 'defi-photos' }, avecPhoto.slice(0, 4).map((p) => h('figure', {}, vuePhoto(p.photos[0], adresseDe(p.photos[0]), `Réponse de ${p.prenom}`, '10px'), h('figcaption', {}, p.prenom)))),
+    h('div', { class: 'rang' }, participer(d),
+      h('button', { type: 'button', onclick: () => ouvrirDefi(d) }, n ? `Voir ${n > 1 ? `les ${n} réponses` : 'la réponse'}` : 'Voir le défi')));
+}
+
+function pageDefi() {
+  const d = etat.defi, liste = reponses(d);
   return [
     h('section', { class: 'accueil', id: 'accueil' },
-      h('div', {}, h('h1', {}, 'Le mur familial'), h('p', {}, 'Partagez vos photos et vos nouvelles avec toute la famille.'),
+      h('div', {}, h('div', {}, h('button', { type: 'button', onclick: () => { if (etat.brouillon?.occupe()) return; etat.brouillon?.fermer(); Object.assign(etat, { page: 'mur', info: '', brouillon: null }); dessiner(); scrollTo(0, 0); } }, '← Retour au mur')),
+        h('p', { class: 'defi-nom' }, d.nom), h('h1', {}, `${d.emoji} ${d.titre}`), h('p', {}, d.consigne),
+        etat.info && h('p', { role: 'status', class: 'message' }, etat.info)),
+      !etat.brouillon && d === defiDuMoment(aujourdhui()) && h('div', { class: 'rang' }, participer(d))),
+    etat.brouillon?.element,
+    liste.length > 0 ? colonnes(liste) : !etat.brouillon && h('p', {}, "Personne n'a encore participé. À vous de commencer !"),
+  ];
+}
+
+function mur() {
+  const defi = defiDuMoment(aujourdhui());
+  return [
+    h('section', { class: 'accueil', id: 'accueil' },
+      h('div', { class: 'decore' }, decor(aujourdhui()), h('h1', {}, 'Le mur familial'), h('p', {}, 'Partagez vos photos et vos nouvelles avec toute la famille.'),
         etat.info && h('p', { role: 'status', class: 'message' }, etat.info)),
       !etat.brouillon && h('div', { class: 'rang' },
         choixPhotos('Ajouter des photos', 'fort grand', (f) => { commencer(); etat.brouillon.recevoir(f); }),
         h('button', { type: 'button', class: 'grand', onclick: () => commencer(null, true) }, 'Écrire un mot'))),
     etat.brouillon?.element,
+    !etat.brouillon && defi && carteDefi(defi),
     etat.publications.length > 0 && colonnes(etat.publications),
     !etat.publications.length && !etat.brouillon && h('p', {}, 'Le mur est encore vide. À vous de commencer !'),
     !etat.brouillon && accesAdmin(),
@@ -171,10 +210,10 @@ function accesAdmin() {
 
 /* Publier ou modifier */
 
-function commencer(p = null, mot = false) {
+function commencer(p = null, mot = false, defi = null) {
   etat.brouillon?.fermer();
   etat.info = '';
-  etat.brouillon = atelier(p, p ? !p.photos.length : mot);
+  etat.brouillon = atelier(p, p ? !p.photos.length : mot, defi);
   dessiner();
   etat.brouillon.element.scrollIntoView({ block: 'start' });
 }
@@ -187,7 +226,7 @@ function finir(info) {
 }
 
 // `sansPhoto` : un simple mot, sans choix de photos ni montage.
-function atelier(p, sansPhoto) {
+function atelier(p, sansPhoto, defiChoisi) {
   const m = reglages(p?.montage);
   let photos = (p?.photos ?? []).map((f) => ({ chemin: f.chemin, pos: cadrage(f.pos), zoom: agrandi(f.zoom) }));
   const temporaires = new Set();
@@ -195,30 +234,67 @@ function atelier(p, sansPhoto) {
   const vue = (f) => f.apercu ?? etat.adresse(f.chemin);
 
   const message = h('p', { class: 'message', role: 'status' });
-  const apercu = h('div', { class: 'a-cadrer', hidden: sansPhoto, onclick: (e) => { const i = [...apercu.querySelectorAll('.cadre > div')].indexOf(e.target.closest('.cadre > div')); if (i >= 0) recadrer(i); } }), options = h('div', { class: 'pile', style: { gap: '24px' } });
-  const mot = h('textarea', { id: 'texte', rows: 3, maxLength: 400, value: p?.texte ?? '' });
+  const apercu = h('div', { class: 'a-cadrer', onclick: (e) => { const i = [...apercu.querySelectorAll('.cadre > div')].indexOf(e.target.closest('.cadre > div')); if (i >= 0) recadrer(i); } });
+  const mot = h('textarea', { id: 'texte', rows: sansPhoto ? 4 : 2, maxLength: 400, value: p?.texte ?? '' });
   const prenom = h('input', { id: 'prenom', type: 'text', maxLength: 40, autocomplete: 'given-name', value: p?.prenom ?? prenomConnu() });
   const date = h('input', { id: 'date', type: 'date', value: p?.date_photos ?? aujourdhui() });
+  // Une réponse au défi garde son défi, même quand il est terminé.
+  const defi = defiChoisi ?? (p && defiDe(p)) ?? (sansPhoto ? null : defiDuMoment(aujourdhui()));
+  const participe = defi && h('input', { type: 'checkbox', checked: Boolean(defiChoisi || (p && defiDe(p))) });
   const enregistrer = h('button', { type: 'button', class: 'fort', onclick: sauver }, p ? 'Enregistrer' : 'Mettre sur le mur');
   const annuler = h('button', { type: 'button', onclick: () => finir('') }, 'Annuler');
   const effacer = p && h('button', { type: 'button', onclick: retirer }, 'Supprimer');
 
   const bloquer = (oui, texte = '') => { occupe = oui; [enregistrer, annuler, effacer].forEach((b) => b && (b.disabled = oui)); message.textContent = texte; };
-  const choix = (nom, liste, cle) => h('div', { class: 'pile', role: 'group', 'aria-label': nom }, h('span', { class: 'etiquette' }, nom), h('div', { class: 'rang' },
-    liste.map(([v, n]) => cle === 'fond'
-      ? h('button', { type: 'button', class: 'pastille', 'aria-label': n, 'aria-pressed': m.fond === v, style: { background: v }, onclick: () => regler(cle, v) })
-      : h('button', { type: 'button', 'aria-pressed': m[cle] === v, onclick: () => regler(cle, v) }, n))));
-  const autreCouleur = () => {
+
+  // Réglages du montage : trois onglets, et des choix sur une ligne qui défile.
+  let onglet = 'forme', style = 'fond', choisie = 0;
+  const surprise = h('button', { type: 'button', class: 'surprise', onclick: surprendre }, '🎲 Surprends-moi');
+  const onglets = h('div', { class: 'onglets', role: 'group', 'aria-label': 'Réglages du montage' });
+  const panneau = h('div', { class: 'panneau' });
+  const outils = h('div', { class: 'pile outils' }, onglets, panneau);
+  const ligne = (nom, ...contenu) => h('div', { class: 'ligne', role: 'group', 'aria-label': nom }, ...contenu);
+  const choix = (nom, liste, cle) => ligne(nom, liste.map(([v, n]) => h('button', { type: 'button', 'aria-pressed': m[cle] === v, onclick: () => regler(cle, v) }, n)));
+
+  const formes = () => ligne('Disposition', DISPOSITIONS.map(([v, n]) =>
+    h('button', { type: 'button', class: 'forme', 'aria-pressed': m.disposition === v, onclick: () => regler('disposition', v) },
+      h('span', { class: 'schema', 'aria-hidden': 'true' }, emplacements(Math.max(photos.length, 3), v).map(([x, y, w, ht, r, forme]) =>
+        h('i', { style: { left: `${x}%`, top: `${y}%`, width: `${w}%`, height: `${ht}%`, transform: `rotate(${r}deg)`, clipPath: forme?.coupe ? decoupe(forme.coupe, 1) : '', padding: forme?.coupe ? '0' : '' } })),
+      v === 'fil' && dessin({ class: 'fil', viewBox: '0 0 100 75', preserveAspectRatio: 'none' }, accroches(Math.max(photos.length, 3), reglages({ disposition: 'fil' })).fils.map((d) => ['path', { d, fill: 'none', stroke: 'currentColor', 'stroke-width': 2 }]))), n)));
+
+  function couleurs() {
     const libre = !FONDS.some(([v]) => v === m.fond);
-    return h('label', { class: 'autre-couleur' }, h('input', { type: 'color', class: libre ? 'choisie' : '', value: m.fond,
-      oninput: (e) => { m.fond = e.target.value.toUpperCase(); voir(); }, onchange: (e) => regler('fond', e.target.value.toUpperCase()) }), 'Choisir une autre couleur');
+    return ligne('Couleur du fond',
+      h('input', { type: 'color', class: libre ? 'choisie' : '', 'aria-label': 'Choisir une autre couleur', title: 'Choisir une autre couleur', value: m.fond,
+        oninput: (e) => { m.fond = e.target.value.toUpperCase(); voir(); }, onchange: (e) => regler('fond', e.target.value.toUpperCase()) }),
+      FONDS.map(([v, n]) => h('button', { type: 'button', class: 'pastille', 'aria-label': n, title: n, 'aria-pressed': m.fond === v, style: { background: v }, onclick: () => regler('fond', v) })));
+  }
+  const STYLES = {
+    fond: ['Couleur', couleurs],
+    bordure: ['Bordures', () => choix('Bordures', BORDURES, 'bordure')],
+    format: ['Format', () => choix('Format', FORMATS, 'format')],
+    titre: ['Titre', () => h('input', { id: 'titre', type: 'text', maxLength: 60, 'aria-label': 'Titre sur le montage', placeholder: 'Titre sur le montage', value: m.titre, oninput: (e) => { m.titre = e.target.value; voir(); } })],
   };
-  const titre = h('input', { id: 'titre', type: 'text', maxLength: 60, value: m.titre, oninput: (e) => { m.titre = e.target.value; voir(); } });
-  const details = h('details', {}, h('summary', {}, 'Personnaliser le montage'));
-  const dispositions = h('div', { class: 'pile', role: 'group', 'aria-label': 'Disposition' });
-  const ordre = h('div', { class: 'pile' }), styles = h('div', { class: 'pile', style: { gap: '20px' } });
-  details.append(h('div', { class: 'pile', style: { gap: '20px', paddingTop: '20px' } }, styles, h('div', { class: 'pile' }, h('label', { htmlFor: 'titre' }, 'Titre sur le montage (facultatif)'), titre)));
-  options.append(ordre, dispositions, details);
+  const reglagesDeStyle = () => [
+    ligne('Style', Object.entries(STYLES).map(([id, [n]]) => h('button', { type: 'button', class: 'sous-onglet', 'aria-pressed': style === id, onclick: () => { style = id; tracer(); } }, n))),
+    STYLES[style][1](),
+  ];
+
+  function deplacer(sens) {
+    const vers = choisie + sens;
+    [photos[choisie], photos[vers]] = [photos[vers], photos[choisie]];
+    choisie = vers;
+    tracer();
+  }
+  const reglagesDesPhotos = () => [
+    ligne('Vos photos', photos.map((f, i) => h('button', { type: 'button', class: 'vignette', 'aria-label': `Photo ${i + 1}`, 'aria-pressed': i === choisie, onclick: () => { choisie = i; tracer(); } }, vuePhoto(f, vue(f), ''))),
+      photos.length < MAX_PHOTOS && choixPhotos('+ Ajouter', '', recevoir)),
+    h('div', { class: 'gestes' },
+      h('button', { type: 'button', onclick: () => recadrer(choisie) }, 'Cadrer'),
+      h('button', { type: 'button', 'aria-label': `Avancer la photo ${choisie + 1}`, disabled: choisie === 0, onclick: () => deplacer(-1) }, '←'),
+      h('button', { type: 'button', 'aria-label': `Reculer la photo ${choisie + 1}`, disabled: choisie === photos.length - 1, onclick: () => deplacer(1) }, '→'),
+      h('button', { type: 'button', 'aria-label': `Retirer la photo ${choisie + 1}`, onclick: () => { photos.splice(choisie, 1); tracer(); } }, 'Retirer')),
+  ];
 
   async function recadrer(i) {
     if (occupe) return;
@@ -227,23 +303,42 @@ function atelier(p, sansPhoto) {
     if (choisi) { Object.assign(f, choisi); tracer(); }
   }
   function regler(cle, v) { m[cle] = v; tracer(); }
+
+  // Tire au sort un montage qui convient au nombre de photos, toujours différent du précédent.
+  function surprendre() {
+    if (occupe || !photos.length) return;
+    const n = photos.length, tirer = (liste) => liste[Math.floor(Math.random() * liste.length)], valeurs = (liste) => liste.map(([v]) => v);
+    const img = apercu.querySelector('.photo img'), rapport = img.naturalWidth / (img.naturalHeight || 1) || 1;
+    // Seule, une photo garde un format proche du sien pour être peu coupée.
+    const format = n === 1 ? (rapport > 1.15 ? '4 / 3' : rapport < 0.87 ? '3 / 4' : '1 / 1') : tirer(valeurs(FORMATS));
+    const possibles = (n === 1 ? ['mosaique', 'polaroids', 'fil'] : valeurs(DISPOSITIONS))
+      .filter((d) => d !== m.disposition && !(d === 'bandes' && n > 3 && format !== '3 / 4') && !(d === 'colonnes' && n > 2 && format === '3 / 4'));
+    Object.assign(m, { format, disposition: tirer(possibles), fond: tirer(valeurs(FONDS).filter((f) => f !== m.fond)), bordure: tirer([6, 18, 18]) });
+    tracer();
+    panneau.querySelector('[aria-pressed=true]:not(.sous-onglet)')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }
+
   function voir() {
-    apercu.replaceChildren(photos.length ? montage({ photos, montage: m, prenom: prenom.value }, vue) : h('div', { class: 'vide' }, 'Votre montage apparaîtra ici.'));
+    const [a, b] = m.format.split(' / ').map(Number);
+    apercu.style.maxWidth = photos.length ? `max(230px, ${(48 * a) / b}vh)` : '';
+    apercu.replaceChildren(photos.length ? montage({ photos, montage: m, prenom: prenom.value }, vue)
+      : h('div', { class: 'vide' }, h('p', {}, 'Votre montage apparaîtra ici.'), choixPhotos('Choisir mes photos', '', recevoir)));
   }
   function tracer() {
+    if (sansPhoto) return;
+    choisie = Math.max(0, Math.min(choisie, photos.length - 1));
     voir();
-    options.hidden = !photos.length;
-    dispositions.replaceChildren(h('span', { class: 'etiquette' }, 'Disposition'), h('div', { class: 'dispositions' }, DISPOSITIONS.map(([v, n]) =>
-      h('button', { type: 'button', 'aria-pressed': m.disposition === v, onclick: () => regler('disposition', v) },
-        h('span', { class: 'schema', 'aria-hidden': 'true' }, emplacements(Math.max(photos.length, 3), v).map(([x, y, w, ht, r, forme]) =>
-          h('i', { style: { left: `${x}%`, top: `${y}%`, width: `${w}%`, height: `${ht}%`, transform: `rotate(${r}deg)`, clipPath: forme?.coupe ? decoupe(forme.coupe, 1) : '', padding: forme?.coupe ? '0' : '' } })),
-        v === 'fil' && dessin({ class: 'fil', viewBox: '0 0 100 75', preserveAspectRatio: 'none' }, accroches(Math.max(photos.length, 3), reglages({ disposition: 'fil' })).fils.map((d) => ['path', { d, fill: 'none', stroke: 'currentColor', 'stroke-width': 2 }]))), n))));
-    ordre.replaceChildren(h('span', { class: 'etiquette' }, 'Vos photos'), ...photos.map((f, i) => h('div', { class: 'photo-choisie' },
-      vuePhoto(f, vue(f), `Photo ${i + 1}`),
-      h('button', { type: 'button', class: 'cadrer', 'aria-label': `Cadrer la photo ${i + 1}`, onclick: () => recadrer(i) }, 'Cadrer'),
-      h('button', { type: 'button', 'aria-label': `Avancer la photo ${i + 1}`, disabled: i === 0, onclick: () => { [photos[i - 1], photos[i]] = [photos[i], photos[i - 1]]; tracer(); } }, '↑'),
-      h('button', { type: 'button', 'aria-label': `Retirer la photo ${i + 1}`, onclick: () => { photos.splice(i, 1); tracer(); } }, '×'))));
-    styles.replaceChildren(choix('Format', FORMATS, 'format'), choix('Bordures', BORDURES, 'bordure'), choix('Couleur du fond', FONDS, 'fond'), autreCouleur());
+    surprise.hidden = outils.hidden = !photos.length;
+    if (!photos.length) return;
+    // La ligne est redessinée : on garde sa position et le bouton sélectionné au clavier.
+    const cles = [onglet, style].join(), lignes = () => [...panneau.querySelectorAll('.ligne')], boutons = () => [...outils.querySelectorAll('button, input')];
+    const defile = panneau.dataset.cles === cles || panneau.dataset.cles?.startsWith(`${onglet},`) ? lignes().map((l) => l.scrollLeft) : [];
+    const actif = boutons().indexOf(document.activeElement);
+    onglets.replaceChildren(...[['forme', 'Forme'], ['style', 'Style'], ['photos', 'Photos']].map(([id, n]) => h('button', { type: 'button', 'aria-pressed': onglet === id, onclick: () => { onglet = id; tracer(); } }, n)));
+    panneau.replaceChildren(...[{ forme: formes, style: reglagesDeStyle, photos: reglagesDesPhotos }[onglet]()].flat());
+    panneau.dataset.cles = cles;
+    lignes().forEach((l, i) => { l.scrollLeft = defile[i] ?? 0; });
+    if (actif >= 0) boutons()[actif]?.focus({ preventScroll: true });
   }
 
   async function recevoir(fichiers) {
@@ -278,6 +373,7 @@ function atelier(p, sansPhoto) {
         nouveaux.push(f);
       }
       const ligne = { prenom: nom, texte, date_photos: date.value, montage: m, photos: photos.map(({ chemin, pos, zoom }) => ({ chemin, pos, zoom })) };
+      if (participe) ligne.defi = participe.checked ? defi.mois : null;
       await (p ? stock.modifier(p.id, ligne) : stock.ajouter(ligne));
       const gardes = new Set(ligne.photos.map((f) => f.chemin));
       await stock.retirerPhotos((p?.photos ?? []).map((f) => f.chemin).filter((c) => !gardes.has(c))).catch(console.error);
@@ -306,13 +402,14 @@ function atelier(p, sansPhoto) {
 
   tracer();
   const element = h('section', { class: 'atelier sombre', 'aria-label': 'Publication' },
-    h('div', {}, h('h2', {}, p ? 'Modifier la publication' : sansPhoto ? 'Écrire un mot' : 'Votre publication'),
-      !sansPhoto && h('div', { class: 'pile', style: { justifyItems: 'start' } }, choixPhotos('Choisir mes photos', '', recevoir), h('span', {}, `${MAX_PHOTOS} photos au maximum.`)), options),
-    h('div', { class: 'apercu' }, apercu,
+    h('h2', {}, p ? 'Modifier la publication' : sansPhoto ? 'Écrire un mot' : 'Votre publication'),
+    !sansPhoto && h('div', { class: 'apercu' }, apercu, surprise),
+    h('div', { class: 'champs' }, !sansPhoto && outils,
       h('div', { class: 'pile' }, h('label', { htmlFor: 'texte' }, sansPhoto ? 'Votre mot' : 'Un petit mot (facultatif)'), mot),
-      h('div', { class: 'rang', style: { alignItems: 'start' } },
-        h('div', { class: 'pile', style: { flex: '1 1 150px' } }, h('label', { htmlFor: 'prenom' }, 'Votre prénom'), prenom),
-        h('div', { class: 'pile', style: { flex: '1 1 150px' } }, h('label', { htmlFor: 'date' }, sansPhoto ? 'Date' : 'Date des photos'), date)),
+      h('div', { class: 'deux' },
+        h('div', { class: 'pile' }, h('label', { htmlFor: 'prenom' }, 'Votre prénom'), prenom),
+        h('div', { class: 'pile' }, h('label', { htmlFor: 'date' }, sansPhoto ? 'Date' : 'Date des photos'), date)),
+      participe && h('label', { class: 'coche' }, participe, `${defi.emoji} ${defi.nom} : ${defi.titre}`),
       message, h('div', { class: 'rang' }, enregistrer, annuler, effacer)));
   return { element, recevoir, occupe: () => occupe, fermer: () => temporaires.forEach((u) => URL.revokeObjectURL(u)) };
 }
@@ -320,11 +417,20 @@ function atelier(p, sansPhoto) {
 /* Exporter */
 
 const oublierPdf = () => { if (etat.pdf) URL.revokeObjectURL(etat.pdf.url); etat.pdf = null; };
-const duMois = () => etat.publications.filter((p) => p.date_photos.startsWith(etat.mois))
+const duMois = () => etat.publications.filter((p) => moisDe(p) === etat.mois)
   .sort((x, y) => y.date_photos.localeCompare(x.date_photos) || y.cree_le.localeCompare(x.cree_le));
 
+// Les réponses au défi sont regroupées à la fin, sous leur propre titre.
+function parties() {
+  const liste = duMois(), d = liste.map(defiDe).find(Boolean);
+  return [
+    { titre: 'Le mur familial', sousTitre: nomDuMois(etat.mois), publications: liste.filter((p) => !defiDe(p)) },
+    d && { titre: d.nom, sousTitre: d.titre, publications: liste.filter(defiDe) },
+  ].filter((x) => x?.publications.length);
+}
+
 function pageExporter() {
-  const mois = [...new Set(etat.publications.map((p) => p.date_photos.slice(0, 7)))].sort().reverse();
+  const mois = [...new Set(etat.publications.map(moisDe))].sort().reverse();
   if (!mois.includes(etat.mois)) { etat.mois = mois[0] ?? ''; oublierPdf(); }
   const message = h('p', { class: 'message', role: 'status' }, etat.info);
   if (!mois.length) return h('section', { class: 'export' }, h('div', {}, h('h1', {}, 'Exporter'), h('p', {}, 'Le mur est encore vide. Il n’y a rien à exporter pour le moment.')));
@@ -336,7 +442,7 @@ function pageExporter() {
     preparer.disabled = choix.disabled = true;
     try {
       await rafraichir();
-      const { blob, pages } = await journal(duMois(), nomDuMois(etat.mois), etat.adresse, (i, t) => { message.textContent = `Préparation de la publication ${i} sur ${t}…`; });
+      const { blob, pages } = await journal(parties(), etat.adresse, (i, t) => { message.textContent = `Préparation de la publication ${i} sur ${t}…`; });
       etat.pdf = { fichier: new File([blob], `mur-familial-${etat.mois}.pdf`, { type: 'application/pdf' }), url: URL.createObjectURL(blob) };
       etat.info = `Le PDF est prêt (${pages} ${pages > 1 ? 'pages' : 'page'}).`;
       if (etat.page === 'exporter') dessiner();
@@ -355,8 +461,10 @@ function pageExporter() {
     h('div', {}, h('h1', {}, 'Exporter'), h('p', {}, 'Choisissez un mois pour obtenir toutes ses publications en PDF.'),
       h('div', { class: 'pile choix-mois' }, h('label', { htmlFor: 'mois' }, 'Mois'), choix),
       h('p', {}, `${n} ${n > 1 ? 'publications' : 'publication'} ce mois-là.`), actions, message),
-    h('div', { class: 'feuilles' }, [...liste].reverse().map((p) => h('article', { class: 'feuille' }, p.photos.length > 0 && montage(p, adresseDe),
-      p.texte && h('p', { class: 'texte' }, p.texte), h('h2', {}, `${p.prenom}, ${jour(p.date_photos)}`)))));
+    h('div', { class: 'feuilles' }, parties().map((x) => [
+      x.titre !== 'Le mur familial' && h('h2', {}, `${x.titre} : ${x.sousTitre}`),
+      [...x.publications].reverse().map((p) => h('article', { class: 'feuille' }, p.photos.length > 0 && montage(p, adresseDe),
+        p.texte && h('p', { class: 'texte' }, p.texte), h('h2', {}, `${p.prenom}, ${jour(p.date_photos)}`)))])));
 }
 
 function reglagesFamille() {
@@ -376,7 +484,7 @@ function reglagesFamille() {
 
 function dessiner() {
   document.body.className = '';
-  const onglet = (id, nom) => h('button', { type: 'button', 'aria-pressed': etat.page === id, onclick: () => {
+  const onglet = (id, nom) => h('button', { type: 'button', 'aria-pressed': etat.page === id || (id === 'mur' && etat.page === 'defi'), onclick: () => {
     if (etat.brouillon?.occupe()) return;
     etat.brouillon?.fermer();
     oublierPdf();
@@ -385,7 +493,7 @@ function dessiner() {
   } }, nom);
   montrer(h('div', { class: 'page' },
     h('header', { class: 'haut' }, h('div', {}, chaine(), h('p', { class: 'nom' }, 'La Ribambelle')), h('nav', { 'aria-label': 'Pages' }, onglet('mur', 'Le mur'), onglet('exporter', 'Exporter'))),
-    h('main', {}, etat.page === 'mur' ? mur().flat(Infinity).filter(Boolean) : pageExporter())));
+    h('main', {}, etat.page === 'exporter' ? pageExporter() : (etat.page === 'defi' ? pageDefi() : mur()).filter(Boolean))));
 }
 async function rafraichir() {
   const liste = await stock.publications();
